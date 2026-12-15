@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Tourism Saskatchewan | Explore the Unexpected</title>
+    <meta
+      name="description"
+      content="Explore Saskatchewan's boreal lakes, northern lights, grasslands, vibrant cities, Indigenous heritage, and four-season travel planning resources."
+    />
+    <meta property="og:title" content="Tourism Saskatchewan | Explore the Unexpected" />
+    <meta
+      property="og:description"
+      content="Explore Saskatchewan's boreal lakes, northern lights, grasslands, vibrant cities, Indigenous heritage, and four-season travel planning resources."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tourism Saskatchewan" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tourism Saskatchewan | Explore the Unexpected" />
+    <meta
+      name="twitter:description"
+      content="Explore Saskatchewan's boreal lakes, northern lights, grasslands, vibrant cities, Indigenous heritage, and four-season travel planning resources."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TouristInformationCenter",
+        "name": "Tourism Saskatchewan",
+        "description": "Official Saskatchewan destination guide featuring four travel zones, parks, accommodations, attractions, events, travel offers, and trip-planning resources."
+      }
+    </script>
+    <link rel="stylesheet" href="https://use.typekit.net/qky2yvd.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        // Restore client-side routes redirected by GitHub Pages 404.html (?/path)
+        try {
+          var l = window.location;
+          if (l.search && l.search.length > 1 && l.search[1] === '/') {
+            var decoded = l.search
+              .slice(1)
+              .split('&')
+              .map(function (s) {
+                return s.replace(/~and~/g, '&');
+              })
+              .join('?');
+            if (decoded.charAt(0) === '/' && decoded.charAt(1) !== '/') {
+              var cleanPath = l.pathname.replace(/\/$/, '') + decoded + l.hash;
+              window.history.replaceState(null, '', cleanPath);
+            }
+          }
+        } catch (e) {}
+
+        // Apply saved theme preference before first paint
+        try {
+          var stored = localStorage.getItem('ts_theme_preference');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = stored === 'dark' || (stored !== 'light' && prefersDark);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+          } else {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.style.colorScheme = 'light';
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-white text-[#212529] antialiased dark:bg-[#081018] dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Tourism Saskatchewan Web & Enterprise CMS",
+  "description": "Independent public destination website and enterprise content management system for Tourism Saskatchewan featuring editorial workflows, visual page building, RBAC, and dark/light themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
