@@ -1,143 +1,110 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, Trees } from 'lucide-react';
+import { MapPin } from 'lucide-react';
+import { TRAVEL_ZONES } from '../../config/site';
 import { SeoHead } from '../../components/public/SeoHead';
 import { MediaImage } from '../../components/public/MediaImage';
-import { TRAVEL_ZONES } from '../../config/site';
+
+const PARKS = [
+  {
+    title: 'Provincial Parks',
+    desc: 'More than 35 provincial parks with beaches, backcountry hiking, campgrounds, and year-round cabins.',
+    imageUrl: '/official-media/provincial-parks-summer-box.jpg',
+    href: '/places-to-go/parks/provincial-parks',
+  },
+  {
+    title: 'National Parks',
+    desc: 'Prince Albert National Park in the boreal forest and Grasslands National Park in the southern badlands.',
+    imageUrl: '/official-media/national-parks-summer-box.jpg',
+    href: '/places-to-go/parks/national-parks',
+  },
+  {
+    title: 'Regional Parks',
+    desc: 'Nearly 100 community-run parks welcoming campers, boaters, and golfers across Saskatchewan.',
+    imageUrl: '/official-media/regional-parks-summer-box.jpg',
+    href: '/places-to-go/parks/regional-parks',
+  },
+];
 
 export function PlacesPage() {
   return (
-    <>
+    <div className="bg-white dark:bg-[#081018]">
       <SeoHead
-        title="Places to Go | Travel Zones & Parks"
-        description="Explore Saskatchewan’s four Travel Zones, National Parks, Provincial Parks, Regional Parks, and vibrant cities and towns."
-        pathname="/places-to-go"
+        title="Places to Go in Saskatchewan"
+        description="Explore Saskatchewan’s four Travel Zones and Provincial, National, and Regional Parks."
+        canonicalPath="/places-to-go"
       />
 
-      <section className="relative overflow-hidden border-b border-gray-200 bg-[#003457] text-white dark:border-[#1E3246]">
-        <div className="absolute inset-0">
-          <MediaImage
-            src="/official-media/oa02960-large.jpg"
-            alt="Saskatchewan Travel Zones panoramic vista"
-            loading="eager"
-            className="h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/55 to-black/35" />
-        </div>
-        <div className="relative mx-auto max-w-[1440px] px-4 py-16 lg:px-16">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#A5DCF4]">Places to Go</p>
-          <h1 className="tsask-heading-1 mt-2 text-white">
-            Explore Saskatchewan Travel Zones
-          </h1>
-          <p className="mt-3 max-w-2xl text-base text-white/90 sm:text-lg">
-            Here, every step is a story. Each zone is unique. What will you find?
+      <section className="bg-[#003457] py-16 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#A5DCF4]">
+            <MapPin className="h-4 w-4" />
+            Regions & Protected Landscapes
+          </span>
+          <h1 className="mt-2 text-3xl font-extrabold sm:text-5xl">Places to Go</h1>
+          <p className="mt-2 max-w-2xl text-sm text-sky-100">
+            Journey from northern shield lakes and sand dunes to vibrant prairie cities and dramatic southern coulees.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/places-to-go/travel-zones/learn-about-travel-zones"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#00558C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950"
-            >
-              <span>Learn about Travel Zones</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/places-to-go/parks/national-parks"
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-black/25 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
-            >
-              <Trees className="h-4 w-4" aria-hidden="true" />
-              <span>National Parks</span>
-            </Link>
-            <Link
-              to="/places-to-go/parks/provincial-parks"
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-black/25 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
-            >
-              <Trees className="h-4 w-4" aria-hidden="true" />
-              <span>Provincial Parks</span>
-            </Link>
-            <Link
-              to="/places-to-go/parks/regional-parks"
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/40 bg-black/25 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/15"
-            >
-              <Trees className="h-4 w-4" aria-hidden="true" />
-              <span>Regional Parks</span>
-            </Link>
-          </div>
         </div>
       </section>
 
-      <section className="py-14">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            {TRAVEL_ZONES.map((zone) => (
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 space-y-14">
+        <section>
+          <h2 className="text-2xl font-extrabold text-[#003457] dark:text-white">Four Travel Zones</h2>
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {TRAVEL_ZONES.map((z) => (
               <Link
-                key={zone.slug}
-                to={zone.route}
-                className="group flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow hover:shadow-lg dark:border-[#1E3246] dark:bg-[#0D1824]"
+                key={z.slug}
+                to={`/places-to-go/travel-zones/${z.slug}`}
+                className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
               >
-                <div className="aspect-[16/9] overflow-hidden bg-gray-100 dark:bg-[#132232]">
+                <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-[#1A2D40]">
                   <MediaImage
-                    src={zone.imageUrl}
-                    alt={zone.imageAlt}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    src={z.imageUrl}
+                    alt={z.imageAlt}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#00558C] dark:text-[#41B6E6]">
-                    Travel Zone
+                <div className="p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#046A38] dark:text-[#41B6E6]">
+                    {z.tagline}
                   </p>
-                  <h2 className="mt-1.5 text-2xl font-semibold text-[#212529] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
-                    {zone.name}
-                  </h2>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-600 dark:text-slate-300">
-                    {zone.tagline}
-                  </p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] dark:text-[#41B6E6]">
-                    <span>Explore {zone.name}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <h3 className="mt-1 text-lg font-bold text-[#003457] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
+                    {z.name}
+                  </h3>
+                  <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{z.description}</p>
                 </div>
               </Link>
             ))}
           </div>
+        </section>
 
-          <div className="mt-14 rounded-lg border border-gray-200 bg-[#F8F9FA] p-6 sm:p-8 dark:border-[#1E3246] dark:bg-[#0D1824]">
-            <h2 className="tsask-heading-5 text-[#212529] dark:text-white">
-              Cities &amp; Towns
-            </h2>
-            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                { label: 'Manitou Beach', href: 'https://watrousmanitou.com/', img: '/official-media/at00004-small.jpg' },
-                { label: 'Moose Jaw', href: 'https://www.tourismmoosejaw.com/', img: '/official-media/co00045-small.jpg' },
-                { label: 'Prince Albert', href: 'https://www.citypa.ca/en/tourism/index.aspx', img: '/official-media/oa00009-small.jpg' },
-                { label: 'Regina', href: 'https://tourismregina.com/', img: '/official-media/at00043-small.jpg' },
-                { label: 'Saskatoon', href: 'https://www.discoversaskatoon.com/', img: '/official-media/co00208-small.jpg' },
-                { label: 'Swift Current', href: 'https://www.tourismswiftcurrent.ca/', img: '/official-media/ev00043-small.jpg' },
-                { label: 'The Battlefords', href: 'https://battlefords.ca/', img: '/official-media/battlefords-small.jpg' },
-                { label: 'Waskesiu', href: 'https://www.waskesiu.org/', img: '/official-media/np00194-small.jpg' },
-              ].map((city) => (
-                <a
-                  key={city.label}
-                  href={city.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group block overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
-                >
-                  <div className="aspect-[3/2] overflow-hidden bg-gray-100 dark:bg-[#081018]">
-                    <MediaImage
-                      src={city.img}
-                      alt={city.label}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between p-3 text-sm font-semibold text-[#212529] group-hover:text-[#00558C] dark:text-slate-100 dark:group-hover:text-[#41B6E6]">
-                    <span>{city.label}</span>
-                    <ExternalLink className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
-                  </div>
-                </a>
-              ))}
-            </div>
+        <section>
+          <h2 className="text-2xl font-extrabold text-[#003457] dark:text-white">Parks & Preserves</h2>
+          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {PARKS.map((p) => (
+              <Link
+                key={p.href}
+                to={p.href}
+                className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-[#1A2D40]">
+                  <MediaImage
+                    src={p.imageUrl}
+                    alt={p.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-5">
+                  <h3 className="text-lg font-bold text-[#003457] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
+                    {p.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{p.desc}</p>
+                </div>
+              </Link>
+            ))}
           </div>
-        </div>
-      </section>
-    </>
+        </section>
+      </div>
+    </div>
   );
 }

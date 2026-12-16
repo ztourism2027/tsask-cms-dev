@@ -1,12 +1,5 @@
 export type UserRole = 'administrator' | 'editor' | 'reviewer' | 'author';
 
-export type ContentType =
-  | 'destination'
-  | 'article'
-  | 'experience'
-  | 'campaign'
-  | 'page';
-
 export type ContentStatus =
   | 'draft'
   | 'in_review'
@@ -15,13 +8,15 @@ export type ContentStatus =
   | 'published'
   | 'archived';
 
-export type TravelZoneSlug =
-  | 'living-skies-and-badlands'
-  | 'northern-lights-and-waterways'
-  | 'prairie-life-and-city-lights'
-  | 'unlimited-lakes-and-parkland';
+export type ContentType = 'destination' | 'article' | 'experience' | 'campaign' | 'page';
 
-export type ListingCategory =
+export type TravelZoneSlug =
+  | 'northern-lights-and-waterways'
+  | 'unlimited-lakes-and-parkland'
+  | 'prairie-life-and-city-lights'
+  | 'living-skies-and-badlands';
+
+export type ListingType =
   | 'accommodations'
   | 'attractions'
   | 'outdoor-adventure'
@@ -32,7 +27,7 @@ export type ListingCategory =
   | 'spas-and-wellness'
   | 'tours-and-sightseeing';
 
-export type SectionType =
+export type PageSectionType =
   | 'hero'
   | 'text_image'
   | 'destination_cards'
@@ -42,39 +37,31 @@ export type SectionType =
   | 'editorial_highlight'
   | 'related_articles';
 
-export interface SectionCardItem {
-  id: string;
+export interface PageSectionItem {
   title: string;
   subtitle?: string;
-  description: string;
+  description?: string;
   imageUrl?: string;
   imageAlt?: string;
-  linkUrl?: string;
-  linkLabel?: string;
-}
-
-export interface GalleryImageItem {
-  id: string;
-  imageUrl: string;
-  altText: string;
-  caption?: string;
+  href?: string;
+  tag?: string;
 }
 
 export interface PageSection {
   id: string;
-  type: SectionType;
-  heading?: string;
+  type: PageSectionType;
+  heading: string;
   subheading?: string;
-  bodyHtml?: string;
+  body?: string;
   imageUrl?: string;
   imageAlt?: string;
-  imageCaption?: string;
-  alignment?: 'left' | 'right';
   ctaLabel?: string;
-  ctaUrl?: string;
-  quoteAttribution?: string;
-  items?: SectionCardItem[];
-  gallery?: GalleryImageItem[];
+  ctaHref?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaHref?: string;
+  layout?: 'left' | 'right' | 'center';
+  theme?: 'light' | 'dark' | 'brand';
+  items?: PageSectionItem[];
 }
 
 export interface ContentItem {
@@ -82,8 +69,8 @@ export interface ContentItem {
   slug: string;
   title: string;
   contentType: ContentType;
-  region?: string;
-  category?: string;
+  region: string;
+  category: string;
   excerpt: string;
   bodyHtml: string;
   heroImageUrl: string;
@@ -96,239 +83,10 @@ export interface ContentItem {
   scheduledPublishAt?: string | null;
   publishedAt?: string | null;
   authorId: string;
-  authorName?: string;
-  updatedBy?: string;
-  updatedByName?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PublicContentItem {
-  id: string;
-  slug: string;
-  title: string;
-  contentType: ContentType;
-  region?: string;
-  category?: string;
-  excerpt: string;
-  bodyHtml: string;
-  heroImageUrl: string;
-  heroImageAlt: string;
-  sections: PageSection[];
-  seoTitle: string;
-  seoDescription: string;
-  publishedAt: string;
-  updatedAt: string;
-}
-
-export interface SocialLinks {
-  facebook?: string;
-  instagram?: string;
-  youtube?: string;
-  tiktok?: string;
-}
-
-export interface BusinessListing {
-  id: string;
-  slug: string;
-  name: string;
-  listingType: ListingCategory;
-  subcategories: string[];
-  travelZone: TravelZoneSlug;
-  community: string;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  primaryImageUrl: string;
-  primaryImageAlt: string;
-  gallery: GalleryImageItem[];
-  address: string;
-  postalCode: string;
-  latitude: number | null;
-  longitude: number | null;
-  phone: string;
-  email: string;
-  websiteUrl: string;
-  socialLinks: SocialLinks;
-  seasonalAvailability: string;
-  openingHours: string;
-  amenities: string[];
-  activities: string[];
-  accessibilityInfo: string;
-  seoTitle: string;
-  seoDescription: string;
-  status: ContentStatus;
-  reviewNote?: string | null;
-  scheduledPublishAt?: string | null;
-  publishedAt?: string | null;
-  authorId: string;
   authorName: string;
   updatedBy: string;
   updatedByName: string;
   createdAt: string;
-  updatedAt: string;
-}
-
-export interface PublicBusinessListing {
-  id: string;
-  slug: string;
-  name: string;
-  listingType: ListingCategory;
-  subcategories: string[];
-  travelZone: TravelZoneSlug;
-  community: string;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  primaryImageUrl: string;
-  primaryImageAlt: string;
-  gallery: GalleryImageItem[];
-  address: string;
-  postalCode: string;
-  latitude: number | null;
-  longitude: number | null;
-  phone: string;
-  email: string;
-  websiteUrl: string;
-  socialLinks: SocialLinks;
-  seasonalAvailability: string;
-  openingHours: string;
-  amenities: string[];
-  activities: string[];
-  accessibilityInfo: string;
-  seoTitle: string;
-  seoDescription: string;
-  publishedAt: string;
-  updatedAt: string;
-}
-
-export interface ListingRevision {
-  id: string;
-  listingId: string;
-  versionNumber: number;
-  name: string;
-  slug: string;
-  snapshotJson: string;
-  statusAtSave: ContentStatus;
-  changeSummary: string;
-  createdBy: string;
-  createdByName: string;
-  createdAt: string;
-}
-
-export interface EventListing {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  travelZone: TravelZoneSlug;
-  community: string;
-  venueName: string;
-  address: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string;   // YYYY-MM-DD
-  startTime: string;
-  endTime: string;
-  recurrenceInfo: string;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  primaryImageUrl: string;
-  primaryImageAlt: string;
-  externalEventUrl: string;
-  ticketUrl: string;
-  organizerName: string;
-  relatedListingId: string | null;
-  seoTitle: string;
-  seoDescription: string;
-  status: ContentStatus;
-  reviewNote?: string | null;
-  scheduledPublishAt?: string | null;
-  publishedAt?: string | null;
-  authorId: string;
-  authorName: string;
-  updatedBy: string;
-  updatedByName: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PublicEventListing {
-  id: string;
-  slug: string;
-  title: string;
-  category: string;
-  travelZone: TravelZoneSlug;
-  community: string;
-  venueName: string;
-  address: string;
-  startDate: string;
-  endDate: string;
-  startTime: string;
-  endTime: string;
-  recurrenceInfo: string;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  primaryImageUrl: string;
-  primaryImageAlt: string;
-  externalEventUrl: string;
-  ticketUrl: string;
-  organizerName: string;
-  relatedListingId: string | null;
-  seoTitle: string;
-  seoDescription: string;
-  publishedAt: string;
-  updatedAt: string;
-}
-
-export interface TravelOffer {
-  id: string;
-  slug: string;
-  title: string;
-  offerCategory: string;
-  travelZone: TravelZoneSlug;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  eligibility: string;
-  priceOrSavings: string;
-  validFrom: string; // YYYY-MM-DD
-  validUntil: string; // YYYY-MM-DD
-  promoImageUrl: string;
-  promoImageAlt: string;
-  bookingUrl: string;
-  operatorListingId: string | null;
-  operatorName: string;
-  seoTitle: string;
-  seoDescription: string;
-  status: ContentStatus;
-  reviewNote?: string | null;
-  scheduledPublishAt?: string | null;
-  publishedAt?: string | null;
-  authorId: string;
-  authorName: string;
-  updatedBy: string;
-  updatedByName: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PublicTravelOffer {
-  id: string;
-  slug: string;
-  title: string;
-  offerCategory: string;
-  travelZone: TravelZoneSlug;
-  shortDescription: string;
-  fullDescriptionHtml: string;
-  eligibility: string;
-  priceOrSavings: string;
-  validFrom: string;
-  validUntil: string;
-  promoImageUrl: string;
-  promoImageAlt: string;
-  bookingUrl: string;
-  operatorListingId: string | null;
-  operatorName: string;
-  seoTitle: string;
-  seoDescription: string;
-  publishedAt: string;
   updatedAt: string;
 }
 
@@ -352,19 +110,108 @@ export interface ContentRevision {
   createdAt: string;
 }
 
-export interface OfferRevision {
+export interface GalleryPhoto {
+  url: string;
+  alt: string;
+  caption?: string;
+}
+
+export interface SocialLinks {
+  facebook?: string;
+  instagram?: string;
+  youtube?: string;
+  x?: string;
+}
+
+export interface BusinessListing {
   id: string;
-  offerId: string;
-  versionNumber: number;
-  title: string;
   slug: string;
-  snapshotJson: string;
-  snapshot: TravelOffer;
+  name: string;
+  listingType: ListingType;
+  subcategories: string[];
+  travelZone: TravelZoneSlug;
+  community: string;
+  shortDescription: string;
+  fullDescriptionHtml: string;
+  primaryImageUrl: string;
+  primaryImageAlt: string;
+  gallery: GalleryPhoto[];
+  address: string;
+  postalCode: string;
+  latitude: number | null;
+  longitude: number | null;
+  phone: string;
+  email: string;
+  websiteUrl: string;
+  socialLinks: SocialLinks;
+  seasonalAvailability: string;
+  openingHours: string;
+  amenities: string[];
+  activities: string[];
+  accessibilityInfo: string;
+  seoTitle: string;
+  seoDescription: string;
+  status: ContentStatus;
+  reviewNote?: string | null;
+  scheduledPublishAt?: string | null;
+  publishedAt?: string | null;
+  authorId: string;
+  authorName: string;
+  updatedBy: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+  isIncomplete?: boolean;
+}
+
+export interface ListingRevision {
+  id: string;
+  listingId: string;
+  versionNumber: number;
+  name: string;
+  slug: string;
+  snapshot: Partial<BusinessListing>;
   statusAtSave: ContentStatus;
   changeSummary: string;
   createdBy: string;
   createdByName: string;
   createdAt: string;
+}
+
+export interface EventListing {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  travelZone: TravelZoneSlug;
+  community: string;
+  venueName: string;
+  address: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  recurrenceInfo: string;
+  shortDescription: string;
+  fullDescriptionHtml: string;
+  primaryImageUrl: string;
+  primaryImageAlt: string;
+  externalEventUrl: string;
+  ticketUrl: string;
+  organizerName: string;
+  relatedListingId: string | null;
+  seoTitle: string;
+  seoDescription: string;
+  status: ContentStatus;
+  reviewNote?: string | null;
+  scheduledPublishAt?: string | null;
+  publishedAt?: string | null;
+  authorId: string;
+  authorName: string;
+  updatedBy: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface EventRevision {
@@ -373,8 +220,7 @@ export interface EventRevision {
   versionNumber: number;
   title: string;
   slug: string;
-  snapshotJson: string;
-  snapshot: EventListing;
+  snapshot: Partial<EventListing>;
   statusAtSave: ContentStatus;
   changeSummary: string;
   createdBy: string;
@@ -382,13 +228,56 @@ export interface EventRevision {
   createdAt: string;
 }
 
-export type OperatorSubmissionType =
+export interface TravelOffer {
+  id: string;
+  slug: string;
+  title: string;
+  offerCategory: string;
+  travelZone: TravelZoneSlug;
+  shortDescription: string;
+  fullDescriptionHtml: string;
+  eligibility: string;
+  priceOrSavings: string;
+  validFrom: string;
+  validUntil: string;
+  promoImageUrl: string;
+  promoImageAlt: string;
+  bookingUrl: string;
+  operatorListingId: string | null;
+  operatorName: string;
+  seoTitle: string;
+  seoDescription: string;
+  status: ContentStatus;
+  reviewNote?: string | null;
+  scheduledPublishAt?: string | null;
+  publishedAt?: string | null;
+  authorId: string;
+  authorName: string;
+  updatedBy: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OfferRevision {
+  id: string;
+  offerId: string;
+  versionNumber: number;
+  title: string;
+  slug: string;
+  snapshot: Partial<TravelOffer>;
+  statusAtSave: ContentStatus;
+  changeSummary: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+}
+
+export type SubmissionType =
   | 'new_listing'
   | 'update_listing'
   | 'deactivate_listing'
   | 'travel_offer';
-
-export type OperatingStatus = 'active' | 'inactive';
 
 export type SubmissionStatus =
   | 'pending_review'
@@ -396,17 +285,17 @@ export type SubmissionStatus =
   | 'approved_draft'
   | 'rejected';
 
-export interface SubmissionUploadedImage {
+export interface UploadedSubmissionImage {
   url: string;
-  altText: string;
-  originalName: string;
+  altText?: string;
+  originalName?: string;
 }
 
 export interface OperatorSubmission {
   id: string;
   referenceCode: string;
-  submissionType: OperatorSubmissionType;
-  operatingStatus: OperatingStatus;
+  submissionType: SubmissionType;
+  operatingStatus: 'active' | 'inactive';
   sourceChannel: 'external_portal' | 'cms_intake';
   targetListingId: string | null;
   targetListingName: string;
@@ -418,7 +307,7 @@ export interface OperatorSubmission {
   travelZone: TravelZoneSlug;
   community: string;
   address: string;
-  listingType: ListingCategory;
+  listingType: ListingType;
   offerTitle: string;
   offerCategory: string;
   priceOrSavings: string;
@@ -427,13 +316,13 @@ export interface OperatorSubmission {
   shortDescription: string;
   fullDetails: string;
   eligibility: string;
-  uploadedImages: SubmissionUploadedImage[];
+  uploadedImages: UploadedSubmissionImage[];
   status: SubmissionStatus;
-  reviewNote: string | null;
+  reviewNote: string;
   reviewedBy: string | null;
   reviewedByName: string | null;
   reviewedAt: string | null;
-  resultEntityType: 'listing' | 'offer' | null;
+  resultEntityType: string | null;
   resultEntityId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -466,44 +355,7 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-export interface CmsUser {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  createdAt: string;
-}
-
-export interface DashboardMetrics {
-  totalItems: number;
-  draftCount: number;
-  inReviewCount: number;
-  approvedCount: number;
-  scheduledCount: number;
-  publishedCount: number;
-  archivedCount: number;
-  mediaCount: number;
-  listingsTotal: number;
-  listingsPublished: number;
-  listingsIncomplete: number;
-  eventsTotal: number;
-  eventsPublished: number;
-  offersTotal: number;
-  offersPublished: number;
-  recentChanges: Array<{
-    id: string;
-    entityType: 'content' | 'listing' | 'event' | 'offer';
-    title: string;
-    slug: string;
-    subType: string;
-    status: ContentStatus;
-    updatedAt: string;
-    updatedByName: string;
-  }>;
-  recentAudit: AuditLogEntry[];
-}
-
-export interface NavLinkItem {
+export interface FooterHelpfulLink {
   label: string;
   href: string;
   external?: boolean;
@@ -513,25 +365,64 @@ export interface NavLinkItem {
 export interface SiteConfigPayload {
   heroHeading: string;
   heroSubheading: string;
-  heroLocationLabel: string;
+  heroLocationTag: string;
   heroImageUrl: string;
   heroImageAlt: string;
+  splitBannerEyebrow: string;
   splitBannerHeading: string;
   splitBannerBody: string;
   splitBannerCtaLabel: string;
-  splitBannerCtaUrl: string;
+  splitBannerCtaHref: string;
   splitBannerImageUrl: string;
   splitBannerImageAlt: string;
-  travelZonesHeading: string;
-  travelZonesSubheading: string;
+  zonesHeading: string;
+  zonesSubheading: string;
   ctaBannerHeading: string;
-  communityGalleryTitle: string;
+  ctaBannerImageUrl: string;
+  ctaBannerImageAlt: string;
+  exploreSaskTitle: string;
+  exploreSaskSubtitle: string;
+  crowdRiffEmbedId: string;
   newsletterHeading: string;
-  newsletterBody: string;
   newsletterButtonLabel: string;
-  treatyLandAcknowledgement: string;
-  footerHelpfulLinks: NavLinkItem[];
-  updatedAt?: string;
-  updatedByName?: string;
+  treatyAcknowledgement: string;
+  footerHelpfulLinks: FooterHelpfulLink[];
 }
 
+export interface CmsUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface RoleCapabilities {
+  canCreate: boolean;
+  canEditAny: boolean;
+  canEditOwnDraft: boolean;
+  canSubmitReview: boolean;
+  canApproveOrReject: boolean;
+  canPublishOrSchedule: boolean;
+  canUnpublishOrArchive: boolean;
+  canRestoreRevision: boolean;
+  canManageMedia: boolean;
+  canManageUsers: boolean;
+  canManageSiteConfig: boolean;
+  canReviewSubmissions: boolean;
+}
+
+export interface UnifiedSearchHit {
+  kind: 'page' | 'article' | 'destination' | 'listing' | 'event' | 'offer';
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  imageUrl: string;
+  imageAlt: string;
+  travelZone: string;
+  category: string;
+  href: string;
+  badge: string;
+  metaDate?: string;
+}

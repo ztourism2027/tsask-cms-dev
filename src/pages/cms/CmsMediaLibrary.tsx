@@ -1,71 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Save, Search, Trash2, Upload } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Search, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import {
-  deleteMediaAsset,
-  fetchAdminMedia,
-  updateMediaMetadata,
-  uploadMediaAsset,
-} from '../../lib/api';
-import type { MediaAsset } from '../../types/cms';
-import { formatIsoDate } from '../../config/site';
-import { CmsLayout } from '../../components/cms/CmsLayout';
+import { apiFetch } from '../../lib/api';
 import { MediaImage } from '../../components/public/MediaImage';
 import { SeoHead } from '../../components/public/SeoHead';
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
+import type { MediaAsset } from '../../types/cms';
 
 export function CmsMediaLibrary() {
-  const { token, user } = useAuth();
-  const [assets, setAssets] = useState<MediaAsset[]>([]);
-  const [query, setQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  // Upload form
-  const [file, setFile] = useState<File | null>(null);
+  const { token, user, capabilities } = useAuth();
+  const [items, setItems] = useState<MediaAsset[]>([]);
+  const [q, setQ] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [altText, setAltText] = useState('');
   const [caption, setCaption] = useState('');
-  const [category, setCategory] = useState('Uploads');
+  const [category, setCategory] = useState('Editorial');
+  const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
-  // Inline metadata edit
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editAlt, setEditAlt] = useState('');
-  const [editCaption, setEditCaption] = useState('');
-  const [editCategory, setEditCategory] = useState('');
-
-  const loadAssets = useCallback(async () => {
+  const load = () => {
     if (!token) return;
-    setLoading(true);
-    try {
-      const list = await fetchAdminMedia(token, { q: query, category: categoryFilter });
-      setAssets(list);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, query, categoryFilter]);
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (categoryFilter) params.set('category', categoryFilter);
+    apiFetch<{ items: MediaAsset[] }>(`/api/admin/media?${params.toString()}`, { token })
+      .then((res) => setItems(res.items || []));
+  };
 
   useEffect(() => {
-    void loadAssets();
-  }, [loadAssets]);
+    load();
+  }, [token, q, categoryFilter]);
 
-  const canUpload = user && ['administrator', 'editor', 'author'].includes(user.role);
-  const canManage = user && ['administrator', 'editor'].includes(user.role);
-
-  const handleUpload = async (e: React.FormEvent) => {
+  const handleUpload = async (e: FormEvent) => {
     e.preventDefault();
     if (!token || !file) return;
-    setError(null);
-    setNotice(null);
+    setErr(null);
+    setMsg(null);
     setUploading(true);
     try {
       const fd = new FormData();
@@ -73,304 +44,118 @@ export function CmsMediaLibrary() {
       fd.append('altText', altText);
       fd.append('caption', caption);
       fd.append('category', category);
-      const created = await uploadMediaAsset(token, fd);
-      setAssets((prev) => [created, ...prev]);
-      setFile(null);
+      await apiFetch('/api/admin/media/upload', { method: 'POST', token, body: fd });
       setAltText('');
       setCaption('');
-      setNotice(`Stored "${created.originalName}" on server storage (${formatBytes(created.sizeBytes)}).`);
-    } catch (err) {
-      setError((err as Error).message);
+      setFile(null);
+      setMsg('Image uploaded to media library.');
+      load();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Upload failed.');
     } finally {
       setUploading(false);
     }
   };
 
-  const handleSaveMeta = async (id: string) => {
-    if (!token) return;
-    setError(null);
-    try {
-      const updated = await updateMediaMetadata(token, id, {
-        altText: editAlt,
-        caption: editCaption,
-        category: editCategory,
-      });
-      setAssets((prev) => prev.map((a) => (a.id === id ? updated : a)));
-      setEditingId(null);
-      setNotice('Updated media accessibility metadata.');
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
   const handleDelete = async (id: string) => {
     if (!token) return;
-    setError(null);
-    try {
-      await deleteMediaAsset(token, id);
-      setAssets((prev) => prev.filter((a) => a.id !== id));
-      setNotice('Removed media asset from library.');
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    await apiFetch(`/api/admin/media/${id}`, { method: 'DELETE', token });
+    load();
   };
 
   return (
-    <CmsLayout title="Media Library">
-      <SeoHead
-        title="CMS Media Library"
-        description="Manage approved images, alternative text, and uploads."
-        pathname="/admin/media"
-        noIndex
-      />
+    <div className="space-y-6">
+      <SeoHead title="CMS Media Library" noindex />
 
-      {error && (
-        <div
-          role="alert"
-          className="mb-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
-        >
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div
-          role="status"
-          className="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
-          {notice}
-        </div>
-      )}
+      <div>
+        <h1 className="text-2xl font-extrabold text-[#003457] dark:text-white">Media Asset Library</h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Upload and manage accessible JPEG, PNG, and WebP images (max 5 MB, alt text required).
+        </p>
+      </div>
 
-      {/* Validated Upload Form */}
-      {canUpload && (
-        <form
-          onSubmit={handleUpload}
-          className="mb-8 rounded-xl border border-stone-200 bg-white p-6 space-y-4 dark:border-[#22303C] dark:bg-[#111A22]"
-        >
-          <div>
-            <h2 className="font-display text-lg font-semibold text-stone-900 dark:text-stone-50">
-              Upload Approved Image
-            </h2>
-            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-              Accepts JPEG, PNG, or WebP up to 5 MB. Files are validated by MIME type and binary
-              signature bytes on the server before saving.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label htmlFor="media-file" className="block text-xs font-semibold text-stone-700 dark:text-stone-200">
-                Image File
-              </label>
-              <input
-                id="media-file"
-                type="file"
-                required
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="mt-1.5 w-full text-xs text-stone-700 dark:text-stone-200 file:mr-2 file:rounded-md file:border-0 file:bg-stone-200 file:px-3 file:py-2 file:text-xs file:font-semibold dark:file:bg-[#192632] dark:file:text-stone-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="media-alt" className="block text-xs font-semibold text-stone-700 dark:text-stone-200">
-                Descriptive Alt Text (required)
-              </label>
-              <input
-                id="media-alt"
-                type="text"
-                required
-                value={altText}
-                onChange={(e) => setAltText(e.target.value)}
-                placeholder="Describe what appears in the photograph"
-                className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="media-cap" className="block text-xs font-semibold text-stone-700 dark:text-stone-200">
-                Caption (optional)
-              </label>
-              <input
-                id="media-cap"
-                type="text"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="Location or credit caption"
-                className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100"
-              />
-            </div>
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <label htmlFor="media-cat" className="block text-xs font-semibold text-stone-700 dark:text-stone-200">
-                  Category
-                </label>
-                <select
-                  id="media-cat"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100"
-                >
-                  <option>Uploads</option>
-                  <option>Landscapes</option>
-                  <option>Regions</option>
-                  <option>Cities</option>
-                  <option>Culture</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                disabled={uploading || !file}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F3F23] disabled:opacity-50 dark:bg-emerald-500 dark:text-[#052E16] whitespace-nowrap"
-              >
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                {uploading ? 'Uploading...' : 'Upload'}
-              </button>
-            </div>
-          </div>
+      {err && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800">{err}</div>}
+      {msg && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">{msg}</div>}
+
+      {capabilities?.canCreate && (
+        <form onSubmit={handleUpload} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-5 dark:border-[#273E54] dark:bg-[#132232]">
+          <input
+            type="file"
+            required
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            className="text-xs sm:col-span-2"
+          />
+          <input
+            type="text"
+            required
+            minLength={4}
+            value={altText}
+            onChange={(e) => setAltText(e.target.value)}
+            placeholder="Accessible alt text *"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white"
+          />
+          <input
+            type="text"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder="Category"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white"
+          />
+          <button type="submit" disabled={uploading} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#046A38] px-4 py-2 text-xs font-bold text-white hover:bg-[#03552d]">
+            <Upload className="h-3.5 w-3.5" />
+            {uploading ? 'Uploading...' : 'Upload'}
+          </button>
         </form>
       )}
 
-      {/* Search & Category Filter */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <label htmlFor="media-search" className="sr-only">
-            Search media assets
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400"
-            aria-hidden="true"
-          />
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
-            id="media-search"
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search media by filename, alt text, or caption..."
-            className="w-full rounded-lg border border-stone-300 bg-white py-2.5 pl-9 pr-4 text-sm text-stone-900 dark:border-[#2B3C4B] dark:bg-[#111A22] dark:text-stone-100"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search filename, alt text, category..."
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs dark:border-[#273E54] dark:bg-[#132232] dark:text-white"
           />
         </div>
         <select
-          aria-label="Filter media by category"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 dark:border-[#2B3C4B] dark:bg-[#111A22] dark:text-stone-100"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-[#273E54] dark:bg-[#132232] dark:text-white"
         >
-          <option value="all">All Categories</option>
-          <option value="Landscapes">Landscapes</option>
-          <option value="Regions">Regions</option>
-          <option value="Cities">Cities</option>
-          <option value="Culture">Culture</option>
-          <option value="Uploads">Uploads</option>
+          <option value="">All Categories</option>
+          <option value="Campaign">Campaign</option>
+          <option value="Nature">Nature</option>
+          <option value="Editorial">Editorial</option>
+          <option value="Listings">Listings</option>
+          <option value="Events">Events</option>
+          <option value="Offers">Offers</option>
         </select>
       </div>
 
-      {/* Media Grid */}
-      {loading ? (
-        <p className="text-sm text-stone-500 dark:text-stone-400">Loading media library...</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {assets.map((asset) => {
-            const isEditing = editingId === asset.id;
-            return (
-              <article
-                key={asset.id}
-                className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white dark:border-[#22303C] dark:bg-[#111A22]"
-              >
-                <div className="aspect-[4/3] overflow-hidden border-b border-stone-100 dark:border-[#1E2C38]">
-                  <MediaImage
-                    src={asset.url}
-                    alt={asset.altText || asset.originalName}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-4 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
-                        {asset.originalName}
-                      </p>
-                      <p className="text-xs text-stone-500 dark:text-stone-400 tabular-nums">
-                        {asset.category} · {formatBytes(asset.sizeBytes)} ·{' '}
-                        {formatIsoDate(asset.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {isEditing ? (
-                    <div className="space-y-2 pt-1">
-                      <input
-                        type="text"
-                        value={editAlt}
-                        onChange={(e) => setEditAlt(e.target.value)}
-                        placeholder="Alt text"
-                        className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-[#2B3C4B] dark:bg-[#0B1117]"
-                      />
-                      <input
-                        type="text"
-                        value={editCaption}
-                        onChange={(e) => setEditCaption(e.target.value)}
-                        placeholder="Caption"
-                        className="w-full rounded border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-[#2B3C4B] dark:bg-[#0B1117]"
-                      />
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveMeta(asset.id)}
-                          className="inline-flex items-center gap-1 rounded-md bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white dark:bg-emerald-500 dark:text-[#052E16]"
-                        >
-                          <Save className="w-3 h-3" aria-hidden="true" />
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded-md border border-stone-300 px-3 py-1.5 text-xs text-stone-600 dark:border-[#2B3C4B] dark:text-stone-300"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-xs text-stone-700 dark:text-stone-300 leading-relaxed flex-1">
-                        <strong>Alt:</strong> {asset.altText}
-                      </p>
-                      {asset.caption && (
-                        <p className="text-xs text-stone-500 dark:text-stone-400">
-                          {asset.caption}
-                        </p>
-                      )}
-                      {canManage && (
-                        <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-[#1E2C38]">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingId(asset.id);
-                              setEditAlt(asset.altText);
-                              setEditCaption(asset.caption);
-                              setEditCategory(asset.category);
-                            }}
-                            className="text-xs font-semibold text-[#14532D] dark:text-emerald-400 hover:underline"
-                          >
-                            Edit Metadata
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDelete(asset.id)}
-                            aria-label={`Delete ${asset.originalName}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            Delete
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </CmsLayout>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((asset) => (
+          <div key={asset.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-[#273E54] dark:bg-[#132232]">
+            <div className="aspect-[16/10] bg-slate-100 dark:bg-[#0D1824]">
+              <MediaImage src={asset.url} alt={asset.altText} className="h-full w-full object-cover" />
+            </div>
+            <div className="p-3 space-y-1">
+              <p className="truncate text-xs font-bold text-[#003457] dark:text-white">{asset.originalName}</p>
+              <p className="line-clamp-2 text-[11px] text-slate-500">{asset.altText}</p>
+              <div className="flex items-center justify-between pt-2 text-[11px]">
+                <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold dark:bg-[#0D1824]">{asset.category}</span>
+                {['administrator', 'editor'].includes(user?.role || '') && (
+                  <button type="button" onClick={() => void handleDelete(asset.id)} className="text-red-600 hover:underline">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
-import type { PageSection } from '../src/types/cms.ts';
+import type { PageSection } from '../src/types/cms';
 
 const ALLOWED_TAGS = [
   'h2',
@@ -25,44 +25,46 @@ const ALLOWED_TAGS = [
   'figure',
   'figcaption',
   'img',
+  'hr',
 ];
 
-const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
-  a: ['href', 'title', 'target', 'rel'],
-  img: ['src', 'alt', 'title', 'width', 'height'],
-  th: ['scope', 'colspan', 'rowspan'],
-  td: ['colspan', 'rowspan'],
-};
-
 export function sanitizeRichHtml(input: unknown): string {
-  if (typeof input !== 'string') return '';
-  return sanitizeHtml(input, {
+  const raw = typeof input === 'string' ? input : '';
+  if (!raw.trim()) return '';
+  return sanitizeHtml(raw, {
     allowedTags: ALLOWED_TAGS,
-    allowedAttributes: ALLOWED_ATTRIBUTES,
-    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedAttributes: {
+      a: ['href', 'target', 'rel', 'title'],
+      img: ['src', 'alt', 'title', 'width', 'height'],
+      th: ['colspan', 'rowspan'],
+      td: ['colspan', 'rowspan'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
     allowedSchemesByTag: {
       img: ['http', 'https'],
     },
     allowProtocolRelative: false,
     transformTags: {
       a: (tagName, attribs) => {
-        const safeHref = sanitizeSafeUrl(attribs.href);
-        const next: Record<string, string> = {};
-        if (safeHref) next.href = safeHref;
-        if (attribs.title) next.title = attribs.title;
-        if (attribs.target === '_blank') {
+        const href = sanitizeSafeUrl(attribs.href || '', { allowRelative: true, allowMailTel: true });
+        const next: Record<string, string> = { href: href || '#' };
+        if (attribs.title) next.title = sanitizePlainText(attribs.title, 120);
+        if (attribs.target === '_blank' || href.startsWith('http')) {
           next.target = '_blank';
           next.rel = 'noopener noreferrer';
         }
         return { tagName, attribs: next };
       },
-      img: (tagName, attribs) => {
-        const safeSrc = sanitizeSafeImageUrl(attribs.src);
+      img: (tagName: string, attribs: sanitizeHtml.Attributes): sanitizeHtml.Tag => {
+        const src = sanitizeSafeImageUrl(attribs.src || '');
+        if (!src) {
+          return { tagName: 'span', attribs: {} };
+        }
         return {
           tagName,
           attribs: {
-            src: safeSrc,
-            alt: (attribs.alt || '').slice(0, 300),
+            src,
+            alt: sanitizePlainText(attribs.alt || 'Tourism Saskatchewan photography', 240),
           },
         };
       },
@@ -70,134 +72,116 @@ export function sanitizeRichHtml(input: unknown): string {
   });
 }
 
-export function sanitizeSafeUrl(url: unknown): string {
-  if (typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (!trimmed) return '';
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
-      return parsed.toString();
-    }
-  } catch {
-    return '';
-  }
-  return '';
-}
-
-export function sanitizeSafeImageUrl(url: unknown): string {
-  if (typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (!trimmed) return '';
-  if (
-    trimmed.startsWith('/official-media/') ||
-    trimmed.startsWith('/src/assets/images/') ||
-    trimmed.startsWith('/uploads/') ||
-    trimmed.startsWith('./')
-  ) {
-    if (trimmed.includes('..')) return '';
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    if (['http:', 'https:'].includes(parsed.protocol)) {
-      return parsed.toString();
-    }
-  } catch {
-    return '';
-  }
-  return '';
-}
-
 export function sanitizePlainText(input: unknown, maxLen = 500): string {
   if (typeof input !== 'string') return '';
-  return input
+  const stripped = input
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
+    .trim();
+  return stripped.slice(0, maxLen);
 }
 
-export function sanitizeSlug(input: unknown): string {
-  if (typeof input !== 'string') return '';
-  return input
+export function sanitizeSlug(input: unknown, fallback = 'item'): string {
+  const raw = typeof input === 'string' ? input : '';
+  const cleaned = raw
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
     .slice(0, 120);
+  return cleaned || fallback;
 }
 
-const VALID_SECTION_TYPES = new Set([
-  'hero',
-  'text_image',
-  'destination_cards',
-  'feature_grid',
-  'gallery',
-  'cta',
-  'editorial_highlight',
-  'related_articles',
-]);
-
-export function sanitizeSections(raw: unknown): PageSection[] {
-  if (!Array.isArray(raw)) return [];
-  const result: PageSection[] = [];
-
-  for (const item of raw.slice(0, 24)) {
-    if (!item || typeof item !== 'object') continue;
-    const s = item as Record<string, unknown>;
-    const type = typeof s.type === 'string' && VALID_SECTION_TYPES.has(s.type) ? s.type : null;
-    if (!type) continue;
-
-    const section: PageSection = {
-      id: sanitizePlainText(s.id || `sec-${result.length + 1}`, 64) || `sec-${result.length + 1}`,
-      type: type as PageSection['type'],
-      heading: sanitizePlainText(s.heading, 180),
-      subheading: sanitizePlainText(s.subheading, 300),
-      bodyHtml: sanitizeRichHtml(s.bodyHtml),
-      imageUrl: sanitizeSafeImageUrl(s.imageUrl),
-      imageAlt: sanitizePlainText(s.imageAlt, 240),
-      imageCaption: sanitizePlainText(s.imageCaption, 240),
-      alignment: s.alignment === 'right' ? 'right' : 'left',
-      ctaLabel: sanitizePlainText(s.ctaLabel, 80),
-      ctaUrl: sanitizeSafeUrl(s.ctaUrl),
-      quoteAttribution: sanitizePlainText(s.quoteAttribution, 140),
-    };
-
-    if (Array.isArray(s.items)) {
-      section.items = s.items.slice(0, 12).map((card, idx) => {
-        const c = (card && typeof card === 'object' ? card : {}) as Record<string, unknown>;
-        return {
-          id: sanitizePlainText(c.id || `item-${idx + 1}`, 64) || `item-${idx + 1}`,
-          title: sanitizePlainText(c.title, 140),
-          subtitle: sanitizePlainText(c.subtitle, 140),
-          description: sanitizePlainText(c.description, 450),
-          imageUrl: sanitizeSafeImageUrl(c.imageUrl),
-          imageAlt: sanitizePlainText(c.imageAlt, 240),
-          linkUrl: sanitizeSafeUrl(c.linkUrl),
-          linkLabel: sanitizePlainText(c.linkLabel, 60),
-        };
-      });
-    }
-
-    if (Array.isArray(s.gallery)) {
-      section.gallery = s.gallery.slice(0, 12).map((img, idx) => {
-        const g = (img && typeof img === 'object' ? img : {}) as Record<string, unknown>;
-        return {
-          id: sanitizePlainText(g.id || `gal-${idx + 1}`, 64) || `gal-${idx + 1}`,
-          imageUrl: sanitizeSafeImageUrl(g.imageUrl),
-          altText: sanitizePlainText(g.altText, 240),
-          caption: sanitizePlainText(g.caption, 200),
-        };
-      });
-    }
-
-    result.push(section);
+export function sanitizeSafeUrl(
+  input: unknown,
+  opts: { allowRelative?: boolean; allowMailTel?: boolean } = {}
+): string {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  if (!raw) return '';
+  const lower = raw.toLowerCase();
+  if (
+    lower.startsWith('javascript:') ||
+    lower.startsWith('data:') ||
+    lower.startsWith('vbscript:')
+  ) {
+    return '';
   }
+  if (opts.allowRelative && (raw.startsWith('/') && !raw.startsWith('//'))) {
+    return raw.slice(0, 500);
+  }
+  if (opts.allowMailTel && (lower.startsWith('mailto:') || lower.startsWith('tel:'))) {
+    return raw.slice(0, 300);
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString().slice(0, 500);
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
 
-  return result;
+export function sanitizeSafeImageUrl(input: unknown): string {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  if (!raw) return '';
+  if (raw.startsWith('/official-media/') || raw.startsWith('/uploads/')) {
+    return raw.replace(/\.\./g, '').slice(0, 500);
+  }
+  return sanitizeSafeUrl(raw, { allowRelative: false, allowMailTel: false });
+}
+
+export function sanitizeSections(input: unknown): PageSection[] {
+  if (!Array.isArray(input)) return [];
+  const validTypes = new Set([
+    'hero',
+    'text_image',
+    'destination_cards',
+    'feature_grid',
+    'gallery',
+    'cta',
+    'editorial_highlight',
+    'related_articles',
+  ]);
+  const out: PageSection[] = [];
+  for (let i = 0; i < Math.min(input.length, 30); i++) {
+    const row = input[i] as Record<string, unknown>;
+    if (!row || typeof row !== 'object') continue;
+    const type = typeof row.type === 'string' && validTypes.has(row.type) ? row.type : 'text_image';
+    const items = Array.isArray(row.items)
+      ? row.items.slice(0, 24).map((it) => {
+          const item = (it || {}) as Record<string, unknown>;
+          return {
+            title: sanitizePlainText(item.title, 180),
+            subtitle: sanitizePlainText(item.subtitle, 200),
+            description: sanitizePlainText(item.description, 600),
+            imageUrl: sanitizeSafeImageUrl(item.imageUrl),
+            imageAlt: sanitizePlainText(item.imageAlt, 240),
+            href: sanitizeSafeUrl(item.href, { allowRelative: true }),
+            tag: sanitizePlainText(item.tag, 60),
+          };
+        })
+      : [];
+
+    out.push({
+      id: sanitizePlainText(row.id, 64) || `sec-${i + 1}`,
+      type: type as PageSection['type'],
+      heading: sanitizePlainText(row.heading, 200),
+      subheading: sanitizePlainText(row.subheading, 300),
+      body: sanitizeRichHtml(row.body),
+      imageUrl: sanitizeSafeImageUrl(row.imageUrl),
+      imageAlt: sanitizePlainText(row.imageAlt, 240),
+      ctaLabel: sanitizePlainText(row.ctaLabel, 80),
+      ctaHref: sanitizeSafeUrl(row.ctaHref, { allowRelative: true }),
+      secondaryCtaLabel: sanitizePlainText(row.secondaryCtaLabel, 80),
+      secondaryCtaHref: sanitizeSafeUrl(row.secondaryCtaHref, { allowRelative: true }),
+      layout: row.layout === 'right' || row.layout === 'center' ? row.layout : 'left',
+      theme: row.theme === 'dark' || row.theme === 'brand' ? row.theme : 'light',
+      items,
+    });
+  }
+  return out;
 }

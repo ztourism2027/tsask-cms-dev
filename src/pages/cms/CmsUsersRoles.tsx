@@ -1,336 +1,172 @@
-import { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Users } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Shield, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { createAdminUser, fetchAdminUsers, seedSandboxUsers } from '../../lib/api';
-import type { CmsUser, UserRole } from '../../types/cms';
-import { formatIsoDate } from '../../config/site';
-import { CmsLayout } from '../../components/cms/CmsLayout';
+import { apiFetch } from '../../lib/api';
+import { formatDisplayDate } from '../../config/site';
 import { SeoHead } from '../../components/public/SeoHead';
-
-const ROLES: UserRole[] = ['administrator', 'editor', 'reviewer', 'author'];
+import type { CmsUser, RoleCapabilities, UserRole } from '../../types/cms';
 
 export function CmsUsersRoles() {
-  const { token, user, roleCapabilities } = useAuth();
+  const { token, user, allRoleCapabilities } = useAuth();
   const [users, setUsers] = useState<CmsUser[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [roleCaps, setRoleCaps] = useState<Record<string, RoleCapabilities> | null>(allRoleCapabilities);
 
-  // Create user form
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<UserRole>('author');
+  const [role, setRole] = useState<UserRole>('editor');
   const [password, setPassword] = useState('');
-  const [sandboxPass, setSandboxPass] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [sandboxPassword, setSandboxPassword] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
-  const isAdmin = user?.role === 'administrator';
-
-  const loadUsers = useCallback(async () => {
-    if (!token || !isAdmin) return;
-    setLoading(true);
-    try {
-      const list = await fetchAdminUsers(token);
-      setUsers(list);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, isAdmin]);
+  const loadUsers = () => {
+    if (!token || user?.role !== 'administrator') return;
+    apiFetch<{ users: CmsUser[]; roleCapabilities: Record<string, RoleCapabilities> }>('/api/admin/users', { token })
+      .then((res) => {
+        setUsers(res.users || []);
+        setRoleCaps(res.roleCapabilities);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
+    loadUsers();
+  }, [token, user]);
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  const handleCreateUser = async (e: FormEvent) => {
     e.preventDefault();
     if (!token) return;
-    setError(null);
-    setNotice(null);
-    setSubmitting(true);
+    setErr(null);
+    setMsg(null);
     try {
-      const created = await createAdminUser(token, { name, email, role, password });
-      setUsers((prev) => [...prev, created]);
+      await apiFetch('/api/admin/users', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ name, email, role, password }),
+      });
       setName('');
       setEmail('');
       setPassword('');
-      setNotice(`Created ${created.role} account for ${created.email}.`);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSubmitting(false);
+      setMsg('Created new CMS user account.');
+      loadUsers();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Unable to create user.');
     }
   };
 
-  const handleSeedSandbox = async (e: React.FormEvent) => {
+  const handleSandbox = async (e: FormEvent) => {
     e.preventDefault();
     if (!token) return;
-    setError(null);
-    setNotice(null);
-    setSubmitting(true);
+    setErr(null);
+    setMsg(null);
     try {
-      const res = await seedSandboxUsers(token, sandboxPass);
-      setUsers(res.users);
-      setSandboxPass('');
-      setNotice(
-        `Provisioned ${res.createdCount} sandbox editorial accounts (author@, editor@, reviewer@demo.tourismsask.local).`
-      );
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setSubmitting(false);
+      await apiFetch('/api/admin/users/seed-sandbox', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ password: sandboxPassword }),
+      });
+      setSandboxPassword('');
+      setMsg('Demo Author, Editor, and Reviewer accounts provisioned.');
+      loadUsers();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Unable to provision sandbox users.');
     }
   };
 
-  const inputClass =
-    'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100';
-
   return (
-    <CmsLayout title="Users & Roles (RBAC)">
-      <SeoHead
-        title="CMS Users & Roles"
-        description="Role-based access control matrix and user management."
-        pathname="/admin/users"
-        noIndex
-      />
+    <div className="space-y-8">
+      <SeoHead title="Users & Role Permissions" noindex />
 
-      {error && (
-        <div
-          role="alert"
-          className="mb-5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
-        >
-          {error}
-        </div>
-      )}
-      {notice && (
-        <div
-          role="status"
-          className="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-        >
-          {notice}
-        </div>
-      )}
+      <div>
+        <h1 className="text-2xl font-extrabold text-[#003457] dark:text-white">Users & Role-Based Permissions</h1>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Review editorial capability boundaries and manage Tourism Saskatchewan CMS staff accounts.
+        </p>
+      </div>
 
-      {/* Server-Enforced RBAC Matrix */}
-      <section className="rounded-xl border border-stone-200 bg-white overflow-hidden dark:border-[#22303C] dark:bg-[#111A22]">
-        <div className="border-b border-stone-200 px-5 py-4 dark:border-[#22303C]">
-          <h2 className="font-display text-lg font-semibold text-stone-900 dark:text-stone-50">
-            Role Permission Matrix (Enforced at Server API Boundary)
-          </h2>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-            Hiding UI controls is never relied on for security—every Express API route validates the
-            authenticated role and logs unauthorized attempts.
-          </p>
-        </div>
-        <div className="overflow-x-auto">
+      {err && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800">{err}</div>}
+      {msg && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">{msg}</div>}
+
+      {/* Role Matrix */}
+      {roleCaps && (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-[#273E54] dark:bg-[#132232]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-[#22303C] dark:bg-[#0E161E] dark:text-stone-400">
+            <thead className="border-b border-slate-200 bg-[#F8F9FA] uppercase text-slate-600 dark:border-[#273E54] dark:bg-[#0D1824] dark:text-slate-300">
               <tr>
-                <th className="px-5 py-3 font-semibold">Role</th>
-                <th className="px-3 py-3 font-semibold">Create</th>
-                <th className="px-3 py-3 font-semibold">Edit Any</th>
-                <th className="px-3 py-3 font-semibold">Submit</th>
-                <th className="px-3 py-3 font-semibold">Approve</th>
-                <th className="px-3 py-3 font-semibold">Publish</th>
-                <th className="px-3 py-3 font-semibold">Restore</th>
-                <th className="px-3 py-3 font-semibold">Users</th>
+                <th className="px-4 py-3">Role</th>
+                <th className="px-3 py-3">Create Drafts</th>
+                <th className="px-3 py-3">Edit Any</th>
+                <th className="px-3 py-3">Approve / Reject</th>
+                <th className="px-3 py-3">Publish / Schedule</th>
+                <th className="px-3 py-3">Restore Revisions</th>
+                <th className="px-3 py-3">Manage Users</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-[#1E2C38]">
-              {ROLES.map((r) => {
-                const cap = roleCapabilities?.[r];
-                if (!cap) return null;
-                const cell = (v: boolean) => (
-                  <span className={v ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-stone-400'}>
-                    {v ? 'Yes' : 'No'}
-                  </span>
-                );
-                return (
-                  <tr key={r}>
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-stone-900 dark:text-stone-100">{cap.label}</p>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 max-w-md mt-0.5">
-                        {cap.summary}
-                      </p>
-                    </td>
-                    <td className="px-3 py-3.5">{cell(cap.canCreate)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canEditAny)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canSubmitReview)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canApprove)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canPublish)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canRestoreVersion)}</td>
-                    <td className="px-3 py-3.5">{cell(cap.canManageUsers)}</td>
-                  </tr>
-                );
-              })}
+            <tbody className="divide-y divide-slate-100 dark:divide-[#273E54]">
+              {Object.entries(roleCaps).map(([rName, caps]) => (
+                <tr key={rName}>
+                  <td className="px-4 py-2.5 font-extrabold uppercase text-[#003457] dark:text-[#41B6E6]">{rName}</td>
+                  <td className="px-3 py-2.5">{caps.canCreate ? 'Yes' : 'No'}</td>
+                  <td className="px-3 py-2.5">{caps.canEditAny ? 'Yes' : 'Own Drafts'}</td>
+                  <td className="px-3 py-2.5">{caps.canApproveOrReject ? 'Yes' : 'No'}</td>
+                  <td className="px-3 py-2.5">{caps.canPublishOrSchedule ? 'Yes' : 'No'}</td>
+                  <td className="px-3 py-2.5">{caps.canRestoreRevision ? 'Yes' : 'No'}</td>
+                  <td className="px-3 py-2.5">{caps.canManageUsers ? 'Yes' : 'No'}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-      </section>
+      )}
 
-      {!isAdmin ? (
-        <div className="mt-6 rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-600 dark:border-[#22303C] dark:bg-[#111A22] dark:text-stone-300">
-          You are currently signed in as <strong className="capitalize">{user?.role}</strong>. User
-          account creation and directory listing are restricted to Administrators.
-        </div>
-      ) : (
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Active Accounts List */}
-          <section className="lg:col-span-7 rounded-xl border border-stone-200 bg-white overflow-hidden dark:border-[#22303C] dark:bg-[#111A22]">
-            <div className="border-b border-stone-200 px-5 py-4 dark:border-[#22303C]">
-              <h2 className="font-display text-lg font-semibold text-stone-900 dark:text-stone-50">
-                CMS Accounts ({users.length})
-              </h2>
+      {user?.role === 'administrator' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <form onSubmit={handleCreateUser} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-[#273E54] dark:bg-[#132232]">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-[#003457] dark:text-white">
+              <UserPlus className="h-4 w-4 text-[#046A38]" />
+              Create Staff User
+            </h2>
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white" />
+            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white" />
+            <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white">
+              <option value="administrator">Administrator</option>
+              <option value="editor">Editor</option>
+              <option value="reviewer">Reviewer</option>
+              <option value="author">Author</option>
+            </select>
+            <input type="password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 10 chars) *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white" />
+            <button type="submit" className="rounded-lg bg-[#046A38] px-5 py-2 text-xs font-bold text-white hover:bg-[#03552d]">
+              Create Account
+            </button>
+          </form>
+
+          <form onSubmit={handleSandbox} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-[#273E54] dark:bg-[#132232]">
+            <h2 className="flex items-center gap-2 text-base font-extrabold text-[#003457] dark:text-white">
+              <Shield className="h-4 w-4 text-[#00558C]" />
+              Provision Sandbox Demo Accounts
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Creates or updates <code>author@demo.tourismsask.local</code>, <code>editor@demo.tourismsask.local</code>, and <code>reviewer@demo.tourismsask.local</code> with the specified password.
+            </p>
+            <input type="password" required minLength={10} value={sandboxPassword} onChange={(e) => setSandboxPassword(e.target.value)} placeholder="Shared sandbox password (min 10 chars) *" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#273E54] dark:bg-[#0D1824] dark:text-white" />
+            <button type="submit" className="rounded-lg bg-[#00558C] px-5 py-2 text-xs font-bold text-white hover:bg-[#003457]">
+              Provision Sandbox Role Accounts
+            </button>
+
+            <div className="border-t border-slate-200 pt-4 dark:border-[#273E54]">
+              <h3 className="mb-2 text-xs font-bold uppercase text-slate-500">Registered Users ({users.length})</h3>
+              <ul className="space-y-1.5 text-xs">
+                {users.map((u) => (
+                  <li key={u.id} className="flex items-center justify-between">
+                    <span><strong>{u.name}</strong> ({u.email})</span>
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase dark:bg-[#0D1824]">{u.role} • {formatDisplayDate(u.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500 dark:border-[#22303C] dark:bg-[#0E161E] dark:text-stone-400">
-                  <tr>
-                    <th className="px-5 py-3 font-semibold">Name &amp; Email</th>
-                    <th className="px-4 py-3 font-semibold">Role</th>
-                    <th className="px-4 py-3 font-semibold">Created</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-[#1E2C38]">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={3} className="px-5 py-6 text-center text-xs text-stone-500">
-                        Loading accounts...
-                      </td>
-                    </tr>
-                  ) : (
-                    users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-5 py-3.5">
-                          <p className="font-medium text-stone-900 dark:text-stone-100">{u.name}</p>
-                          <p className="font-mono text-xs text-stone-500 dark:text-stone-400">
-                            {u.email}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5 text-xs font-semibold capitalize text-stone-700 dark:text-stone-200">
-                          {u.role}
-                        </td>
-                        <td className="px-4 py-3.5 text-xs text-stone-500 dark:text-stone-400 tabular-nums">
-                          {formatIsoDate(u.createdAt)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Create User + Sandbox Role Team Provisioning */}
-          <div className="lg:col-span-5 space-y-6">
-            <form
-              onSubmit={handleCreateUser}
-              className="rounded-xl border border-stone-200 bg-white p-5 space-y-3.5 dark:border-[#22303C] dark:bg-[#111A22]"
-            >
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-[#14532D] dark:text-emerald-400" aria-hidden="true" />
-                <h2 className="font-display text-base font-semibold text-stone-900 dark:text-stone-50">
-                  Add Editorial User
-                </h2>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
-                    Role
-                  </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as UserRole)}
-                    className={inputClass}
-                  >
-                    <option value="author">Author</option>
-                    <option value="editor">Editor</option>
-                    <option value="reviewer">Reviewer</option>
-                    <option value="administrator">Administrator</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-stone-600 dark:text-stone-300">
-                    Password (10+ chars)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={10}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F3F23] disabled:opacity-50 dark:bg-emerald-500 dark:text-[#052E16]"
-              >
-                Create Account
-              </button>
-            </form>
-
-            <form
-              onSubmit={handleSeedSandbox}
-              className="rounded-xl border border-stone-200 bg-stone-50 p-5 space-y-3 dark:border-[#22303C] dark:bg-[#0E161E]"
-            >
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-stone-600 dark:text-stone-300" aria-hidden="true" />
-                <h3 className="font-display text-base font-semibold text-stone-900 dark:text-stone-50">
-                  Create Demo Role Accounts
-                </h3>
-              </div>
-              <p className="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-                For board demonstrations, provision synthetic Author, Editor, and Reviewer test
-                accounts using a temporary password you choose now (never hardcoded in source code).
-              </p>
-              <input
-                type="password"
-                required
-                minLength={10}
-                value={sandboxPass}
-                onChange={(e) => setSandboxPass(e.target.value)}
-                placeholder="Choose temporary demo password (10+ chars)"
-                className={inputClass}
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-[#2B3C4B] dark:bg-[#111A22] dark:text-stone-100"
-              >
-                Provision Author, Editor &amp; Reviewer Accounts
-              </button>
-            </form>
-          </div>
+          </form>
         </div>
       )}
-    </CmsLayout>
+    </div>
   );
 }

@@ -1,181 +1,159 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, CheckCircle2, ExternalLink, Tag } from 'lucide-react';
+import { apiFetch } from '../../lib/api';
+import { formatDisplayDate, getTravelZoneName } from '../../config/site';
+import { sanitizeClientHtml } from '../../lib/sanitizeClientHtml';
 import { SeoHead } from '../../components/public/SeoHead';
 import { MediaImage } from '../../components/public/MediaImage';
-import { formatIsoDate, isSafeHref, TRAVEL_ZONE_MAP } from '../../config/site';
-import { fetchPublicOfferBySlug } from '../../lib/api';
-import type { PublicBusinessListing, PublicTravelOffer } from '../../types/cms';
-import { NotFoundPage } from './NotFoundPage';
+import type { BusinessListing, TravelOffer } from '../../types/cms';
 
 export function OfferDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [offer, setOffer] = useState<PublicTravelOffer | null>(null);
-  const [operatorListing, setOperatorListing] = useState<PublicBusinessListing | null>(null);
+  const [item, setItem] = useState<TravelOffer | null>(null);
+  const [operatorListing, setOperatorListing] = useState<BusinessListing | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
-    if (!slug) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-    let active = true;
+    if (!slug) return;
     setLoading(true);
-    fetchPublicOfferBySlug(slug)
+    setNotFound(false);
+    apiFetch<{ item: TravelOffer; operatorListing: BusinessListing | null }>(
+      `/api/public/offers/${encodeURIComponent(slug)}`
+    )
       .then((res) => {
-        if (!active) return;
-        setOffer(res.item);
-        setOperatorListing(res.operatorListing);
+        setItem(res.item);
+        setOperatorListing(res.operatorListing || null);
       })
-      .catch(() => {
-        if (active) setNotFound(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch(() => setNotFound(true))
+      .finally(() => setLoading(false));
   }, [slug]);
 
-  if (loading) {
+  if (loading) return <div className="py-20 text-center text-sm text-slate-500">Loading offer...</div>;
+
+  if (notFound || !item) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-16">
-        <div className="h-72 animate-pulse rounded-2xl bg-slate-100 dark:bg-[#0D1824]" />
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center">
+        <SeoHead title="Travel Offer Unavailable" noindex />
+        <h1 className="text-3xl font-extrabold text-[#003457] dark:text-white">Travel Offer Unavailable</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          This travel offer has expired or is no longer active.
+        </p>
+        <Link to="/trip-planning/travel-offers" className="mt-6 inline-block rounded-lg bg-[#00558C] px-5 py-2.5 text-sm font-bold text-white">
+          View Active Offers
+        </Link>
       </div>
     );
   }
-  if (notFound || !offer) return <NotFoundPage />;
 
   return (
-    <>
+    <div className="bg-white dark:bg-[#081018]">
       <SeoHead
-        title={offer.seoTitle || `${offer.title} | Travel Offers`}
-        description={offer.seoDescription || offer.shortDescription}
-        pathname={`/travel-offers/${offer.slug}`}
-        structuredData={{
+        title={item.seoTitle || item.title}
+        description={item.seoDescription || item.shortDescription}
+        canonicalPath={`/travel-offers/${item.slug}`}
+        jsonLd={{
+          '@context': 'https://schema.org',
           '@type': 'Offer',
-          name: offer.title,
-          description: offer.shortDescription,
-          validFrom: offer.validFrom,
-          validThrough: offer.validUntil,
-          seller: { '@type': 'Organization', name: offer.operatorName },
+          name: item.title,
+          description: item.shortDescription,
+          validThrough: item.validUntil,
+          seller: { '@type': 'Organization', name: item.operatorName },
         }}
       />
 
-      <section className="border-b border-slate-200 bg-[#F5F7FA] py-8 dark:border-[#1E3246] dark:bg-[#0D1824]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-[#003457] text-white">
+        <MediaImage
+          src={item.promoImageUrl}
+          alt={item.promoImageAlt || item.title}
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#002138]/95 via-[#003457]/60 to-transparent" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
           <Link
             to="/trip-planning/travel-offers"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5DCF4] hover:underline"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All Travel Offers</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Travel Offers
           </Link>
+          <p className="mt-4 text-xs font-bold uppercase tracking-wider text-sky-200">
+            {item.offerCategory} • {getTravelZoneName(item.travelZone)}
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold sm:text-5xl">{item.title}</h1>
+          <p className="mt-3 max-w-3xl text-base text-slate-100">{item.shortDescription}</p>
+        </div>
+      </section>
 
-          <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#996017] dark:text-amber-300">
-                {offer.offerCategory} &middot; {TRAVEL_ZONE_MAP[offer.travelZone]?.name || offer.travelZone}
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 grid grid-cols-1 gap-10 lg:grid-cols-3">
+        <div className="lg:col-span-2 space-y-8">
+          <div
+            className="ts-prose text-slate-800 dark:text-slate-200"
+            dangerouslySetInnerHTML={{ __html: sanitizeClientHtml(item.fullDescriptionHtml) }}
+          />
+
+          {item.eligibility && (
+            <div className="rounded-xl border border-slate-200 bg-[#F8F9FA] p-5 dark:border-[#273E54] dark:bg-[#132232]">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[#003457] dark:text-[#41B6E6]">
+                <CheckCircle2 className="h-4 w-4 text-[#046A38]" />
+                Eligibility & Booking Terms
+              </h2>
+              <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{item.eligibility}</p>
+            </div>
+          )}
+
+          {operatorListing && (
+            <div className="rounded-xl border border-slate-200 p-5 dark:border-[#273E54]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#046A38] dark:text-[#41B6E6]">
+                Partner Operator Listing
               </p>
-              <h1 className="mt-2 font-display text-3xl font-semibold text-slate-900 sm:text-4xl dark:text-white">
-                {offer.title}
-              </h1>
-              <p className="mt-3 text-base text-slate-600 dark:text-slate-300">{offer.shortDescription}</p>
+              <Link
+                to={`/listings/${operatorListing.slug}`}
+                className="mt-1 block text-lg font-bold text-[#003457] hover:underline dark:text-white"
+              >
+                {operatorListing.name} →
+              </Link>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{operatorListing.shortDescription}</p>
             </div>
-            <div className="lg:col-span-5">
-              <div className="aspect-[16/10] overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1E3246]">
-                <MediaImage
-                  src={offer.promoImageUrl}
-                  alt={offer.promoImageAlt || offer.title}
-                  loading="eager"
-                  className="h-full w-full object-cover"
-                />
-              </div>
+          )}
+        </div>
+
+        <aside className="rounded-2xl border border-slate-200 bg-[#F8F9FA] p-6 space-y-4 h-fit dark:border-[#273E54] dark:bg-[#132232]">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#003457] dark:text-[#41B6E6]">
+            Offer Summary
+          </h2>
+          {item.priceOrSavings && (
+            <div className="flex items-center gap-2 text-base font-extrabold text-[#046A38] dark:text-emerald-300">
+              <Tag className="h-4 w-4" />
+              {item.priceOrSavings}
+            </div>
+          )}
+          <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#00558C] dark:text-[#41B6E6]" />
+            <div>
+              <p className="font-semibold">
+                {formatDisplayDate(item.validFrom)} – {formatDisplayDate(item.validUntil)}
+              </p>
+              <p className="text-xs text-slate-500">Travel & booking window</p>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="py-12">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <div className="space-y-8 lg:col-span-8">
-            <div
-              className="ts-prose text-slate-700 dark:text-slate-200"
-              dangerouslySetInnerHTML={{ __html: offer.fullDescriptionHtml }}
-            />
-
-            {offer.eligibility && (
-              <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-5 dark:border-[#1E3246] dark:bg-[#0D1824]">
-                <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                  Eligibility &amp; Terms
-                </h2>
-                <p className="mt-2 flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#046A38] dark:text-emerald-400" aria-hidden="true" />
-                  <span>{offer.eligibility}</span>
-                </p>
-              </div>
-            )}
-
-            {operatorListing && (
-              <div className="rounded-2xl border border-[#D6EFFA] bg-[#ECF8FD] p-6 dark:border-[#1E3246] dark:bg-[#132232]">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#00558C] dark:text-[#41B6E6]">
-                  Participating Experience Provider
-                </p>
-                <h2 className="mt-1 font-display text-xl font-semibold text-slate-900 dark:text-white">
-                  {operatorListing.name}
-                </h2>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{operatorListing.shortDescription}</p>
-                <Link
-                  to={`/listings/${operatorListing.slug}`}
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
-                >
-                  View full operator profile &rarr;
-                </Link>
-              </div>
-            )}
-          </div>
-
-          <aside className="lg:col-span-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-[#1E3246] dark:bg-[#0D1824]">
-              <div className="flex items-center gap-2 text-[#996017] dark:text-amber-300">
-                <Tag className="h-5 w-5" aria-hidden="true" />
-                <span className="font-display text-2xl font-semibold">{offer.priceOrSavings || 'Special Offer'}</span>
-              </div>
-
-              <dl className="mt-5 space-y-3 text-sm">
-                <div>
-                  <dt className="text-xs font-semibold uppercase text-slate-500">Operator</dt>
-                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{offer.operatorName}</dd>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Calendar className="mt-0.5 h-4 w-4 text-[#00558C] dark:text-[#41B6E6]" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs font-semibold uppercase text-slate-500">Validity Window</dt>
-                    <dd className="text-slate-800 dark:text-slate-200">
-                      {formatIsoDate(offer.validFrom)} &ndash; {formatIsoDate(offer.validUntil)}
-                    </dd>
-                  </div>
-                </div>
-              </dl>
-
-              {isSafeHref(offer.bookingUrl) && (
-                <a
-                  href={offer.bookingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00558C] px-4 py-3 text-sm font-semibold text-white hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950"
-                >
-                  <span>Book With Operator</span>
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          </aside>
-        </div>
-      </section>
-    </>
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            <strong>Offered by:</strong> {item.operatorName}
+          </p>
+          {item.bookingUrl && (
+            <a
+              href={item.bookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#046A38] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#03552d]"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Book Offer on Operator Site
+            </a>
+          )}
+        </aside>
+      </div>
+    </div>
   );
 }

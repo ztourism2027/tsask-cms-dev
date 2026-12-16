@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Search, Upload, X } from 'lucide-react';
-import { fetchAdminMedia, uploadMediaAsset } from '../../lib/api';
-import type { MediaAsset } from '../../types/cms';
+import { Check, Search, Upload, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { apiFetch } from '../../lib/api';
 import { MediaImage } from '../public/MediaImage';
+import type { MediaAsset } from '../../types/cms';
 
 interface MediaPickerModalProps {
   open: boolean;
@@ -12,159 +12,111 @@ interface MediaPickerModalProps {
 }
 
 export function MediaPickerModal({ open, onClose, onSelect }: MediaPickerModalProps) {
-  const { token, user } = useAuth();
-  const [assets, setAssets] = useState<MediaAsset[]>([]);
-  const [search, setSearch] = useState('');
+  const { token } = useAuth();
+  const [items, setItems] = useState<MediaAsset[]>([]);
+  const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [altText, setAltText] = useState('');
-  const [caption, setCaption] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = () => {
+    if (!token) return;
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    apiFetch<{ items: MediaAsset[] }>(`/api/admin/media?${params.toString()}`, { token })
+      .then((res) => setItems(res.items || []))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    if (!open || !token) return;
-    let active = true;
-    setLoading(true);
-    fetchAdminMedia(token, { q: search })
-      .then((list) => {
-        if (active) setAssets(list);
-      })
-      .catch((err) => {
-        if (active) setError((err as Error).message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, token, search]);
+    if (open) load();
+  }, [open, q, token]);
 
   if (!open) return null;
 
-  const canUpload = user && ['administrator', 'editor', 'author'].includes(user.role);
-
-  const handleUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token || !file) return;
+  const handleUpload = async (files: FileList | null) => {
+    if (!files || !files[0] || !token) return;
+    if (altText.trim().length < 4) {
+      setError('Enter descriptive alt text (at least 4 characters) before uploading.');
+      return;
+    }
     setError(null);
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append('file', file);
-      fd.append('altText', altText);
-      fd.append('caption', caption);
-      fd.append('category', 'Uploads');
-      const created = await uploadMediaAsset(token, fd);
-      setAssets((prev) => [created, ...prev]);
-      setFile(null);
+      fd.append('file', files[0]);
+      fd.append('altText', altText.trim());
+      fd.append('category', 'Editorial');
+      const res = await apiFetch<{ item: MediaAsset }>('/api/admin/media/upload', {
+        method: 'POST',
+        token,
+        body: fd,
+      });
       setAltText('');
-      setCaption('');
-      onSelect(created);
+      load();
+      onSelect(res.item);
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(err instanceof Error ? err.message : 'Upload failed.');
     } finally {
       setUploading(false);
     }
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="media-picker-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-    >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-[#22303C] dark:bg-[#111A22]">
-        <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-[#22303C]">
-          <h2
-            id="media-picker-title"
-            className="font-display text-xl font-semibold text-stone-900 dark:text-stone-50"
-          >
-            Select Media Library Asset
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close media picker"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-[#192632]"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true">
+      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-[#132232]">
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-[#273E54]">
+          <h2 className="text-lg font-extrabold text-[#003457] dark:text-white">Select or Upload Media</h2>
+          <button type="button" onClick={onClose} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-[#1A2D40]">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {error && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
-            >
-              {error}
+        <div className="border-b border-slate-200 bg-[#F8F9FA] px-6 py-3 space-y-3 dark:border-[#273E54] dark:bg-[#0D1824]">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Filter media library..."
+                className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-xs dark:border-[#273E54] dark:bg-[#132232] dark:text-white"
+              />
             </div>
-          )}
 
-          <div className="relative">
-            <label htmlFor="picker-search" className="sr-only">
-              Search media library
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400"
-              aria-hidden="true"
-            />
-            <input
-              id="picker-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by filename, alt text, or caption..."
-              className="w-full rounded-lg border border-stone-300 bg-white py-2.5 pl-9 pr-4 text-sm text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100"
-            />
-          </div>
-
-          {canUpload && (
-            <form
-              onSubmit={handleUpload}
-              className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-3 dark:border-[#22303C] dark:bg-[#0E161E]"
-            >
-              <p className="text-xs font-semibold text-stone-800 dark:text-stone-200">
-                Upload New Image (JPEG, PNG, WebP · max 5 MB)
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={altText}
+                onChange={(e) => setAltText(e.target.value)}
+                placeholder="Alt text for new upload..."
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-[#273E54] dark:bg-[#132232] dark:text-white"
+              />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#046A38] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#03552d]">
+                <Upload className="h-3.5 w-3.5" />
+                {uploading ? 'Uploading...' : 'Upload Image'}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  className="text-xs text-stone-700 dark:text-stone-200 file:mr-2 file:rounded-md file:border-0 file:bg-stone-200 file:px-3 file:py-1.5 file:text-xs file:font-semibold dark:file:bg-[#192632] dark:file:text-stone-100"
+                  className="hidden"
+                  onChange={(e) => handleUpload(e.target.files)}
                 />
-                <input
-                  type="text"
-                  required
-                  value={altText}
-                  onChange={(e) => setAltText(e.target.value)}
-                  placeholder="Required descriptive alt text"
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 dark:border-[#2B3C4B] dark:bg-[#0B1117] dark:text-stone-100"
-                />
-                <button
-                  type="submit"
-                  disabled={uploading || !file}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#14532D] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#0F3F23] disabled:opacity-50 dark:bg-emerald-500 dark:text-[#052E16]"
-                >
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  {uploading ? 'Uploading...' : 'Upload & Select'}
-                </button>
-              </div>
-            </form>
-          )}
+              </label>
+            </div>
+          </div>
+          {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
+        </div>
 
+        <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <p className="text-sm text-stone-500 dark:text-stone-400">Loading media library...</p>
-          ) : assets.length === 0 ? (
-            <p className="text-sm text-stone-500 dark:text-stone-400">No matching media assets.</p>
+            <p className="text-center text-sm text-slate-500">Loading media assets...</p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {assets.map((asset) => (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+              {items.map((asset) => (
                 <button
                   key={asset.id}
                   type="button"
@@ -172,22 +124,17 @@ export function MediaPickerModal({ open, onClose, onSelect }: MediaPickerModalPr
                     onSelect(asset);
                     onClose();
                   }}
-                  className="group text-left overflow-hidden rounded-xl border border-stone-200 bg-white hover:border-[#14532D] dark:border-[#22303C] dark:bg-[#0B1117] dark:hover:border-emerald-400 transition-colors"
+                  className="group overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#0D1824]"
                 >
-                  <div className="aspect-[4/3] overflow-hidden">
-                    <MediaImage
-                      src={asset.url}
-                      alt={asset.altText || asset.originalName}
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="relative aspect-[4/3] bg-slate-100 dark:bg-[#1A2D40]">
+                    <MediaImage src={asset.url} alt={asset.altText} className="h-full w-full object-cover" />
+                    <span className="absolute right-2 top-2 hidden rounded-full bg-[#046A38] p-1 text-white group-hover:block">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
                   </div>
-                  <div className="p-3">
-                    <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
-                      {asset.originalName}
-                    </p>
-                    <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400 line-clamp-2">
-                      {asset.altText}
-                    </p>
+                  <div className="p-2.5">
+                    <p className="truncate text-xs font-bold text-[#003457] dark:text-white">{asset.originalName}</p>
+                    <p className="truncate text-[10px] text-slate-500">{asset.altText}</p>
                   </div>
                 </button>
               ))}

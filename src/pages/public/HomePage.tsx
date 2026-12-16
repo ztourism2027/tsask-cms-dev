@@ -1,343 +1,205 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Calendar,
-  Camera,
-  ChevronRight,
-  MapPin,
-  Search,
-  Tag,
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Calendar, Compass, MapPin, Sparkles, Tag } from 'lucide-react';
+import { useSiteConfig } from '../../context/SiteConfigContext';
+import { EXPERIENCE_PROVIDER_CATEGORIES, TRAVEL_ZONES, formatDisplayDate, getTravelZoneName } from '../../config/site';
+import { apiFetch } from '../../lib/api';
 import { SeoHead } from '../../components/public/SeoHead';
 import { MediaImage } from '../../components/public/MediaImage';
-import { OfficialLilyIcon } from '../../components/layout/OfficialLogos';
-import {
-  DEMO_IMAGES,
-  formatIsoDate,
-  isSafeHref,
-  SITE_CONFIG,
-  TRAVEL_ZONES,
-} from '../../config/site';
-import { useSiteConfig } from '../../context/SiteConfigContext';
-import { fetchPublicEvents, fetchPublicOffers, fetchPublicPages } from '../../lib/api';
-import type { PublicContentItem, PublicEventListing, PublicTravelOffer } from '../../types/cms';
+import { CrowdRiffGallery } from '../../components/public/CrowdRiffGallery';
+import type { ContentItem, EventListing, TravelOffer } from '../../types/cms';
 
-// Exact 6 "Get Inspired" cards & official photography from tourismsaskatchewan.com homepage
-const GET_INSPIRED_CARDS = [
+const PASSION_PURSUITS = [
   {
-    title: 'Unique Places to Stay',
-    to: '/blog/unique-places-to-stay-in-saskatchewan',
-    imageUrl: DEMO_IMAGES.boxUniqueStays,
-    imageAlt: 'Unique Places to Stay across Saskatchewan parks and lakefronts',
-  },
-  {
-    title: 'Events & Festivals',
-    to: '/trip-planning/experience-providers/events',
-    imageUrl: DEMO_IMAGES.boxEvents,
-    imageAlt: 'Summer events and festivals celebrating music and culture in Saskatchewan',
-  },
-  {
-    title: 'Birding & Wildlife',
-    to: '/get-inspired/passion-pursuits/birding',
-    imageUrl: DEMO_IMAGES.boxBirding,
-    imageAlt: 'Birdwatching and wildlife viewing across Saskatchewan wetlands and grasslands',
+    title: 'Birding',
+    description: 'Spot Whooping Cranes, Snowy Owls & 400+ species along the Central Flyway.',
+    imageUrl: '/official-media/birdwatching-sask-summer-box.jpg',
+    href: '/get-inspired/passion-pursuits/birding',
   },
   {
     title: 'Dark Skies',
-    to: '/get-inspired/passion-pursuits/dark-skies',
-    imageUrl: DEMO_IMAGES.boxDarkSkies,
-    imageAlt: 'Stargazing under Saskatchewan Dark-Sky Preserves and northern lights',
+    description: 'Certified Dark Sky Preserves and crystal-clear aurora borealis nights.',
+    imageUrl: '/official-media/stargazing-sask-summer-box.jpg',
+    href: '/get-inspired/passion-pursuits/dark-skies',
   },
   {
     title: 'Indigenous Experiences',
-    to: '/get-inspired/passion-pursuits/indigenous-experiences',
-    imageUrl: DEMO_IMAGES.boxIndigenous,
-    imageAlt: 'Indigenous cultural tourism experiences and heritage across Saskatchewan',
+    description: 'Connect with living First Nations and Métis culture, art & land traditions.',
+    imageUrl: '/official-media/indigenous-experiences-box-summer.jpg',
+    href: '/get-inspired/passion-pursuits/indigenous-experiences',
   },
   {
-    title: 'Food & Drink',
-    to: '/things-to-do/food-and-drink/restaurants',
-    imageUrl: DEMO_IMAGES.boxFoodDrink,
-    imageAlt: 'Saskatchewan food, restaurants, craft breweries, and distilleries',
+    title: 'Snowmobiling',
+    description: '10,000+ km of groomed forest trails, sheltered cabins & frozen boreal lakes.',
+    imageUrl: '/official-media/get-inspired-passion-pur-hudson-bay-snowmobiling-24-large-d9b3887968.jpg',
+    href: '/get-inspired/passion-pursuits/snowmobiling',
   },
 ];
 
-// Exact 3 "Parks" cards & official photography from tourismsaskatchewan.com homepage
-const PARK_CARDS = [
+const PARKS_CARDS = [
   {
     title: 'Provincial Parks',
-    description:
-      'Camp, paddle, hike, and explore more than 35 provincial parks stretching from Cypress Hills to Lac La Ronge.',
-    imageUrl: DEMO_IMAGES.provincialParksCard,
-    imageAlt: 'Saskatchewan Provincial Parks shoreline and lakeside summer adventure',
-    to: '/places-to-go/parks/provincial-parks',
+    description: '35+ parks from Cypress Hills and Buffalo Pound to Duck Mountain and Lac La Ronge.',
+    imageUrl: '/official-media/provincial-parks-summer-box.jpg',
+    href: '/places-to-go/parks/provincial-parks',
   },
   {
     title: 'National Parks',
-    description:
-      'Discover Grasslands National Park’s ancient prairie badlands and Prince Albert National Park’s boreal lakes.',
-    imageUrl: DEMO_IMAGES.nationalParksCard,
-    imageAlt: 'Saskatchewan National Parks — Grasslands and Prince Albert National Park',
-    to: '/places-to-go/parks/national-parks',
+    description: 'Prince Albert National Park’s boreal lakes & Grasslands National Park’s mixed-grass prairie.',
+    imageUrl: '/official-media/national-parks-summer-box.jpg',
+    href: '/places-to-go/parks/national-parks',
   },
   {
     title: 'Regional Parks',
-    description:
-      'Nearly 100 community-run regional parks across Saskatchewan offering family camping, beaches, golf, and lake access.',
-    imageUrl: DEMO_IMAGES.regionalParksCard,
-    imageAlt: 'Saskatchewan Regional Parks family camping and scenic lakes',
-    to: '/places-to-go/parks/regional-parks',
-  },
-];
-
-// Official #ExploreSask gallery mosaic tiles using authentic Tourism Saskatchewan photography
-const EXPLORE_SASK_GALLERY = [
-  {
-    imageUrl: '/official-media/exploresask-photo-contest-grand-prize-winner-2024.jpg',
-    alt: 'ExploreSask Photo Contest Grand Prize Winner showcasing Saskatchewan nature',
-    caption: 'ExploreSask Photo Contest',
-    to: '/photo-contest',
-  },
-  {
-    imageUrl: '/official-media/oa03324-large.jpg',
-    alt: 'Northern Lights & Waterways boreal shield lakes',
-    caption: 'Northern Lights & Waterways',
-    to: '/places-to-go/travel-zones/northern-lights-and-waterways',
-  },
-  {
-    imageUrl: '/official-media/np00290-large.jpg',
-    alt: 'Living Skies & Badlands sandstone ridges in southwest Saskatchewan',
-    caption: 'Living Skies & Badlands',
-    to: '/places-to-go/travel-zones/living-skies-and-badlands',
-  },
-  {
-    imageUrl: '/official-media/ts_regina_july2024_0269_hr-large.jpg',
-    alt: 'Regina summer skyline and Wascana Lake',
-    caption: 'Prairie Life & City Lights',
-    to: '/places-to-go/travel-zones/prairie-life-and-city-lights',
-  },
-  {
-    imageUrl: '/official-media/remai-modern-large.jpg',
-    alt: 'Remai Modern contemporary art museum on the South Saskatchewan River',
-    caption: 'Arts & Heritage',
-    to: '/things-to-do/arts-and-heritage/art-galleries',
-  },
-  {
-    imageUrl: '/official-media/wt00511-large.jpg',
-    alt: 'Snowmobiling through northern Saskatchewan boreal powder',
-    caption: 'Sask Winter 101',
-    to: '/campaigns/explore-sask-winter-101',
-  },
-  {
-    imageUrl: '/official-media/castle-butteaug-2024--11-large.jpg',
-    alt: 'Castle Butte rising above the Big Muddy Badlands in southern Saskatchewan',
-    caption: 'Natural Attractions',
-    to: '/things-to-do/attractions-and-sightseeing/natural-attractions',
-  },
-  {
-    imageUrl: '/official-media/np00295-large.jpg',
-    alt: 'Stargazing beneath the Milky Way in Grasslands National Park',
-    caption: 'Dark-Sky Preserves',
-    to: '/get-inspired/passion-pursuits/dark-skies',
+    description: 'Nearly 100 community-operated parks offering beaches, golf & family campgrounds.',
+    imageUrl: '/official-media/regional-parks-summer-box.jpg',
+    href: '/places-to-go/parks/regional-parks',
   },
 ];
 
 export function HomePage() {
-  const navigate = useNavigate();
-  const { siteConfig } = useSiteConfig();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [stories, setStories] = useState<PublicContentItem[]>([]);
-  const [events, setEvents] = useState<PublicEventListing[]>([]);
-  const [offers, setOffers] = useState<PublicTravelOffer[]>([]);
+  const { config } = useSiteConfig();
+  const [stories, setStories] = useState<ContentItem[]>([]);
+  const [events, setEvents] = useState<EventListing[]>([]);
+  const [offers, setOffers] = useState<TravelOffer[]>([]);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetchPublicPages({ type: 'article' }).catch(() => []),
-      fetchPublicEvents({ pageSize: 3 }).catch(() => ({ items: [] })),
-      fetchPublicOffers({ pageSize: 2 }).catch(() => ({ items: [] })),
-    ]).then(([storyRows, eventRes, offerRes]) => {
-      if (!active) return;
-      setStories(storyRows.slice(0, 3));
-      setEvents(eventRes.items.slice(0, 3));
-      setOffers(offerRes.items.slice(0, 2));
-    });
-    return () => {
-      active = false;
-    };
+    apiFetch<{ items: ContentItem[] }>('/api/public/stories?pageSize=3')
+      .then((res) => setStories(res.items || []))
+      .catch(() => {});
+    apiFetch<{ items: EventListing[] }>('/api/public/events?pageSize=3')
+      .then((res) => setEvents(res.items || []))
+      .catch(() => {});
+    apiFetch<{ items: TravelOffer[] }>('/api/public/offers?pageSize=3')
+      .then((res) => setOffers(res.items || []))
+      .catch(() => {});
   }, []);
 
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const q = searchQuery.trim();
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
-  }
-
-  const splitCtaHref = isSafeHref(siteConfig.splitBannerCtaUrl)
-    ? siteConfig.splitBannerCtaUrl
-    : '/campaigns/explore-sask-winter-101';
-
   return (
-    <>
+    <div>
       <SeoHead
-        title={SITE_CONFIG.defaultTitle}
-        description={SITE_CONFIG.defaultDescription}
-        pathname="/"
-        structuredData={{
-          '@type': 'WebSite',
-          name: 'Tourism Saskatchewan',
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: `${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/search?q={search_term_string}`,
-            'query-input': 'required name=search_term_string',
-          },
+        title="Tourism Saskatchewan | Official Travel & Adventure Guide"
+        description={config.heroSubheading}
+        canonicalPath="/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'TouristDestination',
+          name: 'Saskatchewan',
+          description: config.heroSubheading,
+          url: typeof window !== 'undefined' ? window.location.origin : '',
         }}
       />
 
-      {/* 1. Official HeroBanner — Centered Official Lily + "Explore the Unexpected" + Location Tag */}
-      <section className="relative flex min-h-[540px] items-center justify-center overflow-hidden bg-[#003457] text-white sm:min-h-[600px] lg:min-h-[640px]">
-        <div className="absolute inset-0">
-          <MediaImage
-            src={siteConfig.heroImageUrl || DEMO_IMAGES.heroBanner}
-            alt={siteConfig.heroImageAlt || 'Elk Ridge Resort in Saskatchewan Lakes Parkland'}
-            loading="eager"
-            className="h-full w-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/35 to-black/60" />
-        </div>
-
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 py-20 text-center sm:px-6 lg:px-16">
-          <OfficialLilyIcon className="h-11 w-11 text-white drop-shadow" />
-
-          <h1 className="tsask-heading-1 mt-5 max-w-4xl text-white drop-shadow-sm">
-            {siteConfig.heroHeading}
-          </h1>
-
-          <p className="mt-4 max-w-2xl text-lg font-normal leading-relaxed text-white/95 sm:text-xl drop-shadow-xs">
-            {siteConfig.heroSubheading}
-          </p>
-
-          {/* Clean integrated site search */}
-          <form
-            onSubmit={handleSearch}
-            role="search"
-            aria-label="Search destinations, listings, events, and offers"
-            className="mt-8 flex w-full max-w-2xl flex-col gap-2 rounded-lg bg-white/95 p-1.5 shadow-xl backdrop-blur-sm sm:flex-row dark:bg-[#0D1824]/95"
-          >
-            <label htmlFor="home-search-input" className="sr-only">
-              Find activities, events, places, and more
-            </label>
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
-                aria-hidden="true"
-              />
-              <input
-                id="home-search-input"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Find activities, events, places, and more"
-                className="w-full rounded-md bg-transparent py-2.5 pl-10 pr-4 text-sm text-[#212529] placeholder:text-gray-500 focus:outline-none dark:text-white dark:placeholder:text-slate-400"
-              />
+      {/* Hero Banner */}
+      <section className="relative overflow-hidden bg-[#003457] text-white">
+        <MediaImage
+          src={config.heroImageUrl}
+          alt={config.heroImageAlt}
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#002138]/90 via-[#003457]/65 to-transparent" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:py-32">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#A5DCF4] backdrop-blur-xs">
+              <MapPin className="h-3.5 w-3.5" />
+              {config.heroLocationTag}
+            </span>
+            <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+              {config.heroHeading}
+            </h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-100 sm:text-lg">
+              {config.heroSubheading}
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/places-to-go"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#046A38] px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-[#03552d]"
+              >
+                Explore Travel Zones
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/trip-planning"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-xs hover:bg-white/20"
+              >
+                Plan Your Trip
+              </Link>
             </div>
-            <button
-              type="submit"
-              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#00558C] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950 dark:hover:bg-[#A5DCF4]"
-            >
-              <span>Search</span>
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-
-        {/* Bottom-right official photo location tag matching tourismsaskatchewan.com HeroBanner */}
-        {siteConfig.heroLocationLabel && (
-          <div className="absolute bottom-4 right-4 z-10 inline-flex items-center gap-1.5 rounded bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs lg:right-16">
-            <MapPin className="h-3.5 w-3.5 text-[#41B6E6]" aria-hidden="true" />
-            <span>{siteConfig.heroLocationLabel}</span>
           </div>
-        )}
+        </div>
       </section>
 
-      {/* 2. Official SplitBanner — "Explore the Sask Winter 101" */}
-      <section className="bg-white py-14 lg:py-20 dark:bg-[#081018]">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-lg bg-[#F8F9FA] shadow-md dark:bg-[#0D1824]">
-                <MediaImage
-                  src={siteConfig.splitBannerImageUrl || DEMO_IMAGES.winterBanner}
-                  alt={siteConfig.splitBannerImageAlt || 'Explore the Sask Winter 101'}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            </div>
-            <div className="lg:col-span-6 lg:pl-6">
-              <h2 className="tsask-heading-2 text-[#212529] dark:text-white">
-                {siteConfig.splitBannerHeading}
+      {/* Featured Campaign Split Banner */}
+      <section className="bg-white py-14 dark:bg-[#081018]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-[#ECF8FD] shadow-sm lg:grid-cols-2 dark:border-[#273E54] dark:bg-[#132232]">
+            <div className="flex flex-col justify-center p-8 sm:p-12">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#046A38] dark:text-[#41B6E6]">
+                <Sparkles className="h-3.5 w-3.5" />
+                {config.splitBannerEyebrow}
+              </span>
+              <h2 className="mt-2 text-3xl font-extrabold text-[#003457] dark:text-white">
+                {config.splitBannerHeading}
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-gray-700 sm:text-lg dark:text-slate-300">
-                {siteConfig.splitBannerBody}
+              <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                {config.splitBannerBody}
               </p>
-              <div className="mt-7 flex flex-wrap items-center gap-4">
+              <div className="mt-6">
                 <Link
-                  to={splitCtaHref}
-                  className="inline-flex items-center gap-2 rounded-md bg-[#00558C] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950 dark:hover:bg-[#A5DCF4]"
+                  to={config.splitBannerCtaHref}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#00558C] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#003457] dark:bg-[#41B6E6] dark:text-[#081018]"
                 >
-                  <span>{siteConfig.splitBannerCtaLabel}</span>
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/get-inspired/passion-pursuits/snowmobiling"
-                  className="inline-flex items-center gap-1.5 rounded-md border-2 border-[#00558C] px-5 py-2.5 text-sm font-semibold text-[#00558C] transition-colors hover:bg-[#00558C] hover:text-white dark:border-[#41B6E6] dark:text-[#41B6E6] dark:hover:bg-[#41B6E6] dark:hover:text-slate-950"
-                >
-                  <span>Snowmobiling Trails</span>
+                  {config.splitBannerCtaLabel}
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
+            </div>
+            <div className="min-h-[260px] bg-slate-200 dark:bg-[#1A2D40]">
+              <MediaImage
+                src={config.splitBannerImageUrl}
+                alt={config.splitBannerImageAlt}
+                className="h-full w-full object-cover"
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Official CardCarousel — "Get Inspired" (Exact 6 Official Photo Cards) */}
-      <section className="bg-[#F8F9FA] py-16 lg:py-20 dark:bg-[#0D1824]">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-            <h2 className="tsask-heading-2 text-[#212529] dark:text-white">
-              Get Inspired
-            </h2>
-            <Link
-              to="/blog"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
-            >
-              <span>Browse Sask Stories</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      {/* Passion Pursuits */}
+      <section className="bg-[#F8F9FA] py-16 dark:bg-[#0D1824]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#046A38] dark:text-[#41B6E6]">
+                Passion Pursuits
+              </p>
+              <h2 className="mt-1 text-3xl font-extrabold text-[#003457] dark:text-white">
+                Follow What Moves You
+              </h2>
+            </div>
+            <Link to="/get-inspired" className="text-sm font-bold text-[#00558C] hover:underline dark:text-[#41B6E6]">
+              All Inspiration Guides →
             </Link>
           </div>
-
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {GET_INSPIRED_CARDS.map((item) => (
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {PASSION_PURSUITS.map((item) => (
               <Link
-                key={item.title}
-                to={item.to}
-                className="group relative flex aspect-[4/5] sm:aspect-[4/4.3] flex-col justify-end overflow-hidden rounded-lg bg-slate-900 shadow-sm transition-shadow hover:shadow-xl"
+                key={item.href}
+                to={item.href}
+                className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
               >
-                <MediaImage
-                  src={item.imageUrl}
-                  alt={item.imageAlt}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="relative z-10 flex items-end justify-between p-6 text-white">
-                  <h3 className="text-xl font-semibold text-white group-hover:underline underline-offset-4">
+                <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-[#1A2D40]">
+                  <MediaImage
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-5">
+                  <h3 className="text-lg font-bold text-[#003457] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
                     {item.title}
                   </h3>
-                  <ChevronRight
-                    className="h-5 w-5 shrink-0 text-white transition-transform group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{item.description}</p>
                 </div>
               </Link>
             ))}
@@ -345,58 +207,35 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4. Official CardBanner — "Explore Saskatchewan Travel Zones" over dark-skies-in-saskatchewan.png */}
-      <section className="relative overflow-hidden bg-[#0A1624] py-16 text-white lg:py-24">
-        <div className="absolute inset-0">
-          <MediaImage
-            src={DEMO_IMAGES.travelZonesBg}
-            alt="Dark starry night sky over Saskatchewan"
-            className="h-full w-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-[#05101C]/72" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="tsask-heading-2 text-white">
-              {siteConfig.travelZonesHeading}
-            </h2>
-            <p className="mt-3 text-base text-white/90 sm:text-lg">
-              {siteConfig.travelZonesSubheading}
+      {/* Four Travel Zones */}
+      <section className="bg-white py-16 dark:bg-[#081018]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#046A38] dark:text-[#41B6E6]">
+              Places to Go
             </p>
-            <div className="mt-5">
-              <Link
-                to="/places-to-go/travel-zones/learn-about-travel-zones"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A5DCF4] hover:text-white hover:underline"
-              >
-                <span>Learn about Travel Zones</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
+            <h2 className="mt-1 text-3xl font-extrabold text-[#003457] dark:text-white">
+              {config.zonesHeading}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{config.zonesSubheading}</p>
           </div>
-
-          {/* Exact 4 Official Vertical Portrait SpotlightCards */}
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {TRAVEL_ZONES.map((zone) => (
               <Link
                 key={zone.slug}
-                to={zone.route}
-                className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-lg bg-slate-900 shadow-lg ring-1 ring-white/15"
+                to={`/places-to-go/travel-zones/${zone.slug}`}
+                className="group relative flex min-h-[300px] flex-col justify-end overflow-hidden rounded-2xl bg-[#003457] p-6 text-white shadow-sm"
               >
                 <MediaImage
-                  src={zone.cardImageUrl}
+                  src={zone.imageUrl}
                   alt={zone.imageAlt}
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-                <div className="relative z-10 p-5 text-white">
-                  <h3 className="text-xl font-semibold leading-snug text-white">
-                    {zone.name}
-                  </h3>
-                  <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#A5DCF4] group-hover:text-white group-hover:underline">
-                    <span>Explore</span>
-                    <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                  </span>
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent" />
+                <div className="relative z-10">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#A5DCF4]">{zone.tagline}</p>
+                  <h3 className="mt-1 text-xl font-extrabold">{zone.name}</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs text-slate-200">{zone.description}</p>
                 </div>
               </Link>
             ))}
@@ -404,245 +243,247 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Official CardGrid — "Parks" (Provincial, National, Regional with exact official photography) */}
-      <section className="bg-white py-16 lg:py-20 dark:bg-[#081018]">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <h2 className="tsask-heading-2 text-[#212529] dark:text-white">
-            Parks
-          </h2>
-
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {PARK_CARDS.map((park) => (
-              <Link
-                key={park.title}
-                to={park.to}
-                className="group relative flex aspect-[4/4.6] flex-col justify-end overflow-hidden rounded-lg bg-slate-900 shadow-sm transition-shadow hover:shadow-xl"
-              >
-                <MediaImage
-                  src={park.imageUrl}
-                  alt={park.imageAlt}
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                <div className="relative z-10 p-6 text-white">
-                  <h3 className="text-2xl font-semibold text-white group-hover:underline underline-offset-4">
-                    {park.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/90">
-                    {park.description}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. Official CTABanner — "Plan Your Saskatchewan Adventure" over ss00281-large.jpg */}
-      <section className="relative overflow-hidden bg-[#003457] py-16 text-white lg:py-24">
-        <div className="absolute inset-0">
-          <MediaImage
-            src={DEMO_IMAGES.ctaBannerBg}
-            alt="Saskatchewan adventure landscape"
-            className="h-full w-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-[#00243D]/75" />
-        </div>
-
-        <div className="relative z-10 mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="tsask-heading-2 text-white">
-              {siteConfig.ctaBannerHeading}
-            </h2>
-            <p className="mt-3 text-base text-white/90">
-              Explore sky-watching itineraries, upcoming provincial events, verified accommodations, and seasonal travel deals.
-            </p>
-
-            {/* Exact 3 verified CTABanner actions from tourismsaskatchewan.com */}
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-              <Link
-                to="/explore-living-skies"
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#00558C] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950 dark:hover:bg-[#A5DCF4]"
-              >
-                <span>Explore our Living Skies</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/trip-planning/experience-providers/events"
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-white px-6 py-3 text-sm font-semibold text-[#00558C] shadow-sm transition-colors hover:bg-gray-100"
-              >
-                <span>Find Upcoming Events</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/trip-planning/experience-providers/accommodations"
-                className="inline-flex items-center justify-center gap-2 rounded-md border-2 border-white bg-black/25 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white hover:text-[#00558C]"
-              >
-                <span>View Accommodations</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Live CMS-Driven Upcoming Events & Active Travel Offers Strip */}
-          <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-lg border border-white/20 bg-black/35 p-6 backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#A5DCF4]">
-                  <Calendar className="h-4 w-4" aria-hidden="true" />
-                  <span>Upcoming Events</span>
-                </span>
-                <Link to="/trip-planning/experience-providers/events" className="text-xs font-semibold text-white hover:underline">
-                  View all &rarr;
-                </Link>
-              </div>
-              <div className="mt-4 space-y-3">
-                {events.length === 0 ? (
-                  <p className="text-sm text-white/85">Check the Events directory for upcoming dates.</p>
-                ) : (
-                  events.map((ev) => (
-                    <Link
-                      key={ev.id}
-                      to={`/events/${ev.slug}`}
-                      className="block rounded-md bg-white/10 p-3.5 transition-colors hover:bg-white/20"
-                    >
-                      <p className="text-xs font-semibold text-[#A5DCF4]">
-                        {formatIsoDate(ev.startDate)} &middot; {ev.community}
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-white">{ev.title}</p>
-                    </Link>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-white/20 bg-black/35 p-6 backdrop-blur-sm">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#FFE363]">
-                  <Tag className="h-4 w-4" aria-hidden="true" />
-                  <span>Active Travel Offers</span>
-                </span>
-                <Link to="/trip-planning/travel-offers" className="text-xs font-semibold text-white hover:underline">
-                  View all &rarr;
-                </Link>
-              </div>
-              <div className="mt-4 space-y-3">
-                {offers.length === 0 ? (
-                  <p className="text-sm text-white/85">Browse seasonal Saskatchewan packages and deals.</p>
-                ) : (
-                  offers.map((off) => (
-                    <Link
-                      key={off.id}
-                      to={`/travel-offers/${off.slug}`}
-                      className="block rounded-md bg-white/10 p-3.5 transition-colors hover:bg-white/20"
-                    >
-                      <p className="text-xs font-semibold text-[#FFE363]">
-                        {off.priceOrSavings} &middot; Valid until {formatIsoDate(off.validUntil)}
-                      </p>
-                      <p className="mt-0.5 text-sm font-semibold text-white">{off.title}</p>
-                      <p className="mt-0.5 text-xs text-white/80">{off.operatorName}</p>
-                    </Link>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Official CardGrid — "Featured Stories" */}
-      <section className="bg-white py-16 lg:py-20 dark:bg-[#081018]">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-            <h2 className="tsask-heading-2 text-[#212529] dark:text-white">
-              Featured Stories
-            </h2>
-            <Link
-              to="/blog"
-              className="inline-flex items-center gap-1.5 rounded-md border-2 border-[#00558C] px-5 py-2 text-sm font-semibold text-[#00558C] transition-colors hover:bg-[#00558C] hover:text-white dark:border-[#41B6E6] dark:text-[#41B6E6] dark:hover:bg-[#41B6E6] dark:hover:text-slate-950"
-            >
-              <span>View More Stories</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
-            {stories.map((story) => (
-              <Link
-                key={story.id}
-                to={`/blog/${story.slug}`}
-                className="group flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow hover:shadow-lg dark:border-[#1E3246] dark:bg-[#0D1824]"
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-gray-100 dark:bg-[#132232]">
-                  <MediaImage
-                    src={story.heroImageUrl}
-                    alt={story.heroImageAlt || story.title}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#00558C] dark:text-[#41B6E6]">
-                    {story.region || 'Saskatchewan'} &middot; {formatIsoDate(story.publishedAt)}
-                  </p>
-                  <h3 className="mt-2 text-xl font-semibold text-[#212529] group-hover:text-[#00558C] group-hover:underline underline-offset-4 dark:text-white dark:group-hover:text-[#41B6E6]">
-                    {story.title}
-                  </h3>
-                  <p className="mt-2.5 line-clamp-3 flex-1 text-sm leading-relaxed text-gray-600 dark:text-slate-300">
-                    {story.excerpt}
-                  </p>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] dark:text-[#41B6E6]">
-                    <span>Read more</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Official "#ExploreSask" Community Gallery */}
-      <section className="border-t border-gray-200 bg-[#F8F9FA] py-16 dark:border-[#1E3246] dark:bg-[#0A131C]">
-        <div className="mx-auto max-w-[1440px] px-4 lg:px-16">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+      {/* Parks */}
+      <section className="bg-[#F8F9FA] py-16 dark:bg-[#0D1824]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#00558C] dark:text-[#41B6E6]">
-                <Camera className="h-4 w-4" aria-hidden="true" />
-                <span>Share Your Saskatchewan Moments</span>
-              </div>
-              <h2 className="tsask-heading-2 mt-1.5 text-[#212529] dark:text-white">
-                {siteConfig.communityGalleryTitle}
+              <p className="text-xs font-bold uppercase tracking-widest text-[#046A38] dark:text-[#41B6E6]">
+                Protected Landscapes
+              </p>
+              <h2 className="mt-1 text-3xl font-extrabold text-[#003457] dark:text-white">
+                Saskatchewan Parks
               </h2>
             </div>
-            <Link
-              to="/photo-contest"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
-            >
-              <span>ExploreSask Photo Contest</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            <Link to="/places-to-go" className="text-sm font-bold text-[#00558C] hover:underline dark:text-[#41B6E6]">
+              View All Places to Go →
             </Link>
           </div>
-
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {EXPLORE_SASK_GALLERY.map((photo) => (
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {PARKS_CARDS.map((park) => (
               <Link
-                key={photo.caption}
-                to={photo.to}
-                className="group relative aspect-square overflow-hidden rounded-lg bg-slate-900"
+                key={park.href}
+                to={park.href}
+                className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
               >
-                <MediaImage
-                  src={photo.imageUrl}
-                  alt={photo.alt}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-3.5">
-                  <span className="text-xs font-semibold text-white">{photo.caption}</span>
+                <div className="aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-[#1A2D40]">
+                  <MediaImage
+                    src={park.imageUrl}
+                    alt={park.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="p-5">
+                  <h3 className="text-lg font-bold text-[#003457] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
+                    {park.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">{park.description}</p>
                 </div>
               </Link>
             ))}
           </div>
         </div>
       </section>
-    </>
+
+      {/* Plan Your Adventure CTA Banner + Live Events & Offers */}
+      <section className="relative overflow-hidden bg-[#003457] py-16 text-white">
+        <MediaImage
+          src={config.ctaBannerImageUrl}
+          alt={config.ctaBannerImageAlt}
+          className="absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#A5DCF4]">
+                <Compass className="h-4 w-4" />
+                Trip Planning & Directory
+              </span>
+              <h2 className="mt-1 text-3xl font-extrabold sm:text-4xl">{config.ctaBannerHeading}</h2>
+              <p className="mt-2 text-sm text-sky-100">
+                Explore 9 categories of verified experience providers, seasonal festivals, and partner travel offers.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/trip-planning"
+                className="rounded-lg bg-[#046A38] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#03552d]"
+              >
+                Browse Directories
+              </Link>
+              <Link
+                to="/trip-planning/travel-offers"
+                className="rounded-lg border border-white/40 bg-white/10 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/20"
+              >
+                View Travel Offers
+              </Link>
+            </div>
+          </div>
+
+          {/* 9 Category Quick Grid */}
+          <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+            {EXPERIENCE_PROVIDER_CATEGORIES.map((cat) => (
+              <Link
+                key={cat.slug}
+                to={`/trip-planning/experience-providers/${cat.slug}`}
+                className="rounded-lg border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-xs transition hover:bg-white/20"
+              >
+                {cat.label} →
+              </Link>
+            ))}
+            <Link
+              to="/trip-planning/experience-providers/events"
+              className="rounded-lg border border-[#C5A900]/60 bg-[#C5A900]/20 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-[#C5A900]/30"
+            >
+              Events Calendar →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Live Upcoming Events & Active Travel Offers */}
+      {(events.length > 0 || offers.length > 0) && (
+        <section className="bg-white py-16 dark:bg-[#081018]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 gap-10 lg:grid-cols-2">
+            <div>
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-2xl font-extrabold text-[#003457] dark:text-white">
+                  <Calendar className="h-5 w-5 text-[#046A38] dark:text-[#41B6E6]" />
+                  Upcoming Events
+                </h2>
+                <Link
+                  to="/trip-planning/experience-providers/events"
+                  className="text-xs font-bold text-[#00558C] hover:underline dark:text-[#41B6E6]"
+                >
+                  All Events →
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {events.map((ev) => (
+                  <Link
+                    key={ev.id}
+                    to={`/events/${ev.slug}`}
+                    className="flex gap-4 rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-[#00558C] dark:border-[#273E54] dark:bg-[#132232]"
+                  >
+                    <MediaImage
+                      src={ev.primaryImageUrl}
+                      alt={ev.primaryImageAlt || ev.title}
+                      className="h-20 w-24 shrink-0 rounded-lg object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#046A38] dark:text-[#41B6E6]">
+                        {formatDisplayDate(ev.startDate)} • {ev.community}
+                      </p>
+                      <h3 className="mt-0.5 truncate text-base font-bold text-[#003457] dark:text-white">
+                        {ev.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                        {ev.shortDescription}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-5 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-2xl font-extrabold text-[#003457] dark:text-white">
+                  <Tag className="h-5 w-5 text-[#046A38] dark:text-[#41B6E6]" />
+                  Active Travel Offers
+                </h2>
+                <Link
+                  to="/trip-planning/travel-offers"
+                  className="text-xs font-bold text-[#00558C] hover:underline dark:text-[#41B6E6]"
+                >
+                  All Travel Offers →
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {offers.map((off) => (
+                  <Link
+                    key={off.id}
+                    to={`/travel-offers/${off.slug}`}
+                    className="flex gap-4 rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-[#00558C] dark:border-[#273E54] dark:bg-[#132232]"
+                  >
+                    <MediaImage
+                      src={off.promoImageUrl}
+                      alt={off.promoImageAlt || off.title}
+                      className="h-20 w-24 shrink-0 rounded-lg object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#046A38] dark:text-[#41B6E6]">
+                        {off.priceOrSavings || off.offerCategory} • Valid until {formatDisplayDate(off.validUntil)}
+                      </p>
+                      <h3 className="mt-0.5 truncate text-base font-bold text-[#003457] dark:text-white">
+                        {off.title}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                        {off.shortDescription}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Featured Sask Stories */}
+      {stories.length > 0 && (
+        <section className="border-t border-slate-200 bg-white py-16 dark:border-[#273E54] dark:bg-[#081018]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-[#046A38] dark:text-[#41B6E6]">
+                  Editorial Journal
+                </p>
+                <h2 className="mt-1 text-3xl font-extrabold text-[#003457] dark:text-white">
+                  Featured Sask Stories
+                </h2>
+              </div>
+              <Link to="/blog" className="text-sm font-bold text-[#00558C] hover:underline dark:text-[#41B6E6]">
+                Read All Stories →
+              </Link>
+            </div>
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {stories.map((story) => (
+                <Link
+                  key={story.id}
+                  to={`/blog/${story.slug}`}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition hover:border-[#00558C] hover:shadow-md dark:border-[#273E54] dark:bg-[#132232]"
+                >
+                  <div className="aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-[#1A2D40]">
+                    <MediaImage
+                      src={story.heroImageUrl}
+                      alt={story.heroImageAlt || story.title}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#046A38] dark:text-[#41B6E6]">
+                      {story.category} • {getTravelZoneName(story.region)}
+                    </span>
+                    <h3 className="mt-1.5 text-lg font-bold text-[#003457] group-hover:text-[#00558C] dark:text-white dark:group-hover:text-[#41B6E6]">
+                      {story.title}
+                    </h3>
+                    <p className="mt-2 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">
+                      {story.excerpt}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <CrowdRiffGallery
+        title={config.exploreSaskTitle}
+        subtitle={config.exploreSaskSubtitle}
+        embedId={config.crowdRiffEmbedId}
+      />
+    </div>
   );
 }

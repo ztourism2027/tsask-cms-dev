@@ -1,226 +1,185 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, Clock, ExternalLink, MapPin, Ticket, User } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Clock, ExternalLink, MapPin, Ticket } from 'lucide-react';
+import { apiFetch } from '../../lib/api';
+import { formatDisplayDate, getTravelZoneName } from '../../config/site';
+import { sanitizeClientHtml } from '../../lib/sanitizeClientHtml';
 import { SeoHead } from '../../components/public/SeoHead';
 import { MediaImage } from '../../components/public/MediaImage';
-import { formatIsoDate, isSafeHref, TRAVEL_ZONE_MAP } from '../../config/site';
-import { fetchPublicEventBySlug } from '../../lib/api';
-import type { PublicBusinessListing, PublicEventListing } from '../../types/cms';
-import { NotFoundPage } from './NotFoundPage';
+import type { BusinessListing, EventListing } from '../../types/cms';
 
 export function EventDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [event, setEvent] = useState<PublicEventListing | null>(null);
+  const [item, setItem] = useState<EventListing | null>(null);
   const [isExpired, setIsExpired] = useState(false);
-  const [relatedListing, setRelatedListing] = useState<PublicBusinessListing | null>(null);
+  const [relatedListing, setRelatedListing] = useState<BusinessListing | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
-    if (!slug) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-    let active = true;
+    if (!slug) return;
     setLoading(true);
-    fetchPublicEventBySlug(slug)
+    setNotFound(false);
+    apiFetch<{ item: EventListing; isExpired: boolean; relatedListing: BusinessListing | null }>(
+      `/api/public/events/${encodeURIComponent(slug)}`
+    )
       .then((res) => {
-        if (!active) return;
-        setEvent(res.item);
-        setIsExpired(res.isExpired);
-        setRelatedListing(res.relatedListing);
+        setItem(res.item);
+        setIsExpired(Boolean(res.isExpired));
+        setRelatedListing(res.relatedListing || null);
       })
-      .catch(() => {
-        if (active) setNotFound(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch(() => setNotFound(true))
+      .finally(() => setLoading(false));
   }, [slug]);
 
-  if (loading) {
+  if (loading) return <div className="py-20 text-center text-sm text-slate-500">Loading event...</div>;
+
+  if (notFound || !item) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-16">
-        <div className="h-72 animate-pulse rounded-2xl bg-slate-100 dark:bg-[#0D1824]" />
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center">
+        <SeoHead title="Event Not Found" noindex />
+        <h1 className="text-3xl font-extrabold text-[#003457] dark:text-white">Event Not Found</h1>
+        <Link to="/trip-planning/experience-providers/events" className="mt-6 inline-block rounded-lg bg-[#00558C] px-5 py-2.5 text-sm font-bold text-white">
+          Browse Events Calendar
+        </Link>
       </div>
     );
   }
-  if (notFound || !event) return <NotFoundPage />;
 
   return (
-    <>
+    <div className="bg-white dark:bg-[#081018]">
       <SeoHead
-        title={event.seoTitle || `${event.title} | Events`}
-        description={event.seoDescription || event.shortDescription}
-        pathname={`/events/${event.slug}`}
-        structuredData={{
+        title={item.seoTitle || item.title}
+        description={item.seoDescription || item.shortDescription}
+        canonicalPath={`/events/${item.slug}`}
+        jsonLd={{
+          '@context': 'https://schema.org',
           '@type': 'Event',
-          name: event.title,
-          startDate: event.startDate,
-          endDate: event.endDate,
-          description: event.shortDescription,
+          name: item.title,
+          startDate: item.startDate,
+          endDate: item.endDate,
           location: {
             '@type': 'Place',
-            name: event.venueName || event.community,
-            address: {
-              '@type': 'PostalAddress',
-              streetAddress: event.address || undefined,
-              addressLocality: event.community,
-              addressRegion: 'SK',
-              addressCountry: 'CA',
-            },
+            name: item.venueName || item.community,
+            address: item.address || item.community,
           },
+          description: item.shortDescription,
         }}
       />
 
-      <section className="border-b border-slate-200 bg-[#F5F7FA] py-8 dark:border-[#1E3246] dark:bg-[#0D1824]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-[#003457] text-white">
+        <MediaImage
+          src={item.primaryImageUrl}
+          alt={item.primaryImageAlt || item.title}
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#002138]/95 via-[#003457]/60 to-transparent" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
           <Link
             to="/trip-planning/experience-providers/events"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
+            className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5DCF4] hover:underline"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All Saskatchewan Events</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Events Calendar
           </Link>
+          <p className="mt-4 text-xs font-bold uppercase tracking-wider text-sky-200">
+            {item.category} • {getTravelZoneName(item.travelZone)}
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold sm:text-5xl">{item.title}</h1>
+          <p className="mt-3 max-w-3xl text-base text-slate-100">{item.shortDescription}</p>
+        </div>
+      </section>
 
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 grid grid-cols-1 gap-10 lg:grid-cols-3">
+        <div className="lg:col-span-2 space-y-6">
           {isExpired && (
-            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
-              This event took place on {formatIsoDate(event.endDate)} and is displayed for archival reference only.
+            <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <p>
+                <strong>Past Event Notice:</strong> This event concluded on {formatDisplayDate(item.endDate)}. Dates and schedule details below are shown for historical reference.
+              </p>
             </div>
           )}
 
-          <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#00558C] dark:text-[#41B6E6]">
-                {event.category} &middot; {TRAVEL_ZONE_MAP[event.travelZone]?.name || event.travelZone}
+          <div
+            className="ts-prose text-slate-800 dark:text-slate-200"
+            dangerouslySetInnerHTML={{ __html: sanitizeClientHtml(item.fullDescriptionHtml) }}
+          />
+
+          {relatedListing && (
+            <div className="rounded-xl border border-slate-200 bg-[#F8F9FA] p-5 dark:border-[#273E54] dark:bg-[#132232]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#046A38] dark:text-[#41B6E6]">
+                Host Venue / Experience Provider
               </p>
-              <h1 className="mt-2 font-display text-3xl font-semibold text-slate-900 sm:text-4xl dark:text-white">
-                {event.title}
-              </h1>
-              <p className="mt-3 text-base text-slate-600 dark:text-slate-300">{event.shortDescription}</p>
+              <Link
+                to={`/listings/${relatedListing.slug}`}
+                className="mt-1 block text-lg font-bold text-[#003457] hover:underline dark:text-white"
+              >
+                {relatedListing.name} →
+              </Link>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{relatedListing.shortDescription}</p>
             </div>
-            <div className="lg:col-span-5">
-              <div className="aspect-[16/10] overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1E3246]">
-                <MediaImage
-                  src={event.primaryImageUrl}
-                  alt={event.primaryImageAlt || event.title}
-                  loading="eager"
-                  className="h-full w-full object-cover"
-                />
-              </div>
+          )}
+        </div>
+
+        <aside className="rounded-2xl border border-slate-200 bg-[#F8F9FA] p-6 space-y-4 h-fit dark:border-[#273E54] dark:bg-[#132232]">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#003457] dark:text-[#41B6E6]">
+            Event Details
+          </h2>
+          <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#00558C] dark:text-[#41B6E6]" />
+            <div>
+              <p className="font-semibold">
+                {formatDisplayDate(item.startDate)}
+                {item.endDate !== item.startDate ? ` – ${formatDisplayDate(item.endDate)}` : ''}
+              </p>
+              {item.recurrenceInfo && <p className="text-xs text-slate-500">{item.recurrenceInfo}</p>}
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="py-12">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <div className="space-y-8 lg:col-span-8">
-            <div
-              className="ts-prose text-slate-700 dark:text-slate-200"
-              dangerouslySetInnerHTML={{ __html: event.fullDescriptionHtml }}
-            />
-
-            {relatedListing && (
-              <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-6 dark:border-[#1E3246] dark:bg-[#0D1824]">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#00558C] dark:text-[#41B6E6]">
-                  Host Operator / Venue Listing
-                </p>
-                <h2 className="mt-1 font-display text-xl font-semibold text-slate-900 dark:text-white">
-                  {relatedListing.name}
-                </h2>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{relatedListing.shortDescription}</p>
-                <Link
-                  to={`/listings/${relatedListing.slug}`}
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#00558C] hover:underline dark:text-[#41B6E6]"
-                >
-                  View operator listing &rarr;
-                </Link>
-              </div>
+          {(item.startTime || item.endTime) && (
+            <div className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+              <Clock className="h-4 w-4 shrink-0 text-[#00558C] dark:text-[#41B6E6]" />
+              <span>{[item.startTime, item.endTime].filter(Boolean).join(' – ')}</span>
+            </div>
+          )}
+          <div className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#00558C] dark:text-[#41B6E6]" />
+            <div>
+              {item.venueName && <p className="font-semibold">{item.venueName}</p>}
+              <p className="text-xs text-slate-500">{item.address || item.community}</p>
+            </div>
+          </div>
+          {item.organizerName && (
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              <strong>Organizer:</strong> {item.organizerName}
+            </p>
+          )}
+          <div className="space-y-2 pt-2">
+            {item.ticketUrl && (
+              <a
+                href={item.ticketUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#046A38] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#03552d]"
+              >
+                <Ticket className="h-4 w-4" />
+                Tickets & Registration
+              </a>
+            )}
+            {item.externalEventUrl && (
+              <a
+                href={item.externalEventUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#00558C] px-4 py-2 text-sm font-bold text-[#00558C] hover:bg-[#ECF8FD] dark:border-[#41B6E6] dark:text-[#41B6E6] dark:hover:bg-[#1A2D40]"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Official Event Website
+              </a>
             )}
           </div>
-
-          <aside className="lg:col-span-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-[#1E3246] dark:bg-[#0D1824]">
-              <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">Event Details</h2>
-              <dl className="mt-4 space-y-4 text-sm">
-                <div className="flex items-start gap-3">
-                  <Calendar className="mt-0.5 h-4 w-4 text-[#00558C] dark:text-[#41B6E6]" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs font-semibold uppercase text-slate-500">Dates</dt>
-                    <dd className="text-slate-800 dark:text-slate-200">
-                      {formatIsoDate(event.startDate)}
-                      {event.endDate !== event.startDate ? ` – ${formatIsoDate(event.endDate)}` : ''}
-                    </dd>
-                  </div>
-                </div>
-                {(event.startTime || event.recurrenceInfo) && (
-                  <div className="flex items-start gap-3">
-                    <Clock className="mt-0.5 h-4 w-4 text-[#00558C] dark:text-[#41B6E6]" aria-hidden="true" />
-                    <div>
-                      <dt className="text-xs font-semibold uppercase text-slate-500">Schedule</dt>
-                      <dd className="text-slate-800 dark:text-slate-200">
-                        {event.startTime && `${event.startTime}${event.endTime ? ` – ${event.endTime}` : ''}`}
-                        {event.recurrenceInfo && <span className="block text-xs text-slate-500">{event.recurrenceInfo}</span>}
-                      </dd>
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-4 w-4 text-[#00558C] dark:text-[#41B6E6]" aria-hidden="true" />
-                  <div>
-                    <dt className="text-xs font-semibold uppercase text-slate-500">Location</dt>
-                    <dd className="text-slate-800 dark:text-slate-200">
-                      {event.venueName && <span className="block font-medium">{event.venueName}</span>}
-                      {event.address && <span className="block">{event.address}</span>}
-                      <span>{event.community}, SK</span>
-                    </dd>
-                  </div>
-                </div>
-                {event.organizerName && (
-                  <div className="flex items-start gap-3">
-                    <User className="mt-0.5 h-4 w-4 text-[#00558C] dark:text-[#41B6E6]" aria-hidden="true" />
-                    <div>
-                      <dt className="text-xs font-semibold uppercase text-slate-500">Organizer</dt>
-                      <dd className="text-slate-800 dark:text-slate-200">{event.organizerName}</dd>
-                    </div>
-                  </div>
-                )}
-              </dl>
-
-              <div className="mt-6 space-y-2.5">
-                {isSafeHref(event.ticketUrl) && (
-                  <a
-                    href={event.ticketUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00558C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#004878] dark:bg-[#41B6E6] dark:text-slate-950"
-                  >
-                    <Ticket className="h-4 w-4" aria-hidden="true" />
-                    <span>Tickets &amp; Registration</span>
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-                {isSafeHref(event.externalEventUrl) && (
-                  <a
-                    href={event.externalEventUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#273E54] dark:text-slate-200"
-                  >
-                    <span>Official Event Website</span>
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-    </>
+        </aside>
+      </div>
+    </div>
   );
 }

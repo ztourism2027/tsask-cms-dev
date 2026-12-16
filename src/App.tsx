@@ -1,153 +1,220 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { SITE_CONFIG } from './config/site';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import { SiteConfigProvider } from './context/SiteConfigContext';
 import { PublicLayout } from './components/layout/PublicLayout';
+
+// Public Pages
 import { HomePage } from './pages/public/HomePage';
-import { PlacesPage } from './pages/public/PlacesPage';
-import { ThingsToDoPage } from './pages/public/ThingsToDoPage';
-import { PlanTripPage } from './pages/public/PlanTripPage';
-import { StoriesPage } from './pages/public/StoriesPage';
+import { CategoryGuidePage, HtmlSitemapPage, NewsletterSignupPage } from './pages/public/CategoryGuidePage';
 import { DynamicContentPage } from './pages/public/DynamicContentPage';
-import { SearchPage } from './pages/public/SearchPage';
-import { ContactPage } from './pages/public/ContactPage';
-import { InformationalPage } from './pages/public/InformationalPage';
+import { StoriesPage } from './pages/public/StoriesPage';
+import { ThingsToDoPage } from './pages/public/ThingsToDoPage';
+import { PlacesPage } from './pages/public/PlacesPage';
+import { PlanTripPage } from './pages/public/PlanTripPage';
 import { ExperienceProvidersPage } from './pages/public/ExperienceProvidersPage';
 import { ListingDetailPage } from './pages/public/ListingDetailPage';
 import { EventsDirectoryPage } from './pages/public/EventsDirectoryPage';
 import { EventDetailPage } from './pages/public/EventDetailPage';
 import { OffersDirectoryPage } from './pages/public/OffersDirectoryPage';
 import { OfferDetailPage } from './pages/public/OfferDetailPage';
-import { CategoryGuidePage, HtmlSitemapPage, NewsletterSignupPage } from './pages/public/CategoryGuidePage';
+import { SearchPage } from './pages/public/SearchPage';
 import { VideosPage } from './pages/public/VideosPage';
+import { ContactPage } from './pages/public/ContactPage';
 import { OperatorSubmissionPage } from './pages/public/OperatorSubmissionPage';
+import { InformationalPage } from './pages/public/InformationalPage';
 import { NotFoundPage } from './pages/public/NotFoundPage';
+
+// CMS Pages
 import { CmsAuthGate } from './pages/cms/CmsAuthGate';
 import { CmsDashboard } from './pages/cms/CmsDashboard';
-import { CmsContentList } from './pages/cms/CmsContentList';
-import { CmsContentEditor } from './pages/cms/CmsContentEditor';
+import { CmsSubmissionsManager } from './pages/cms/CmsSubmissionsManager';
 import { CmsListingsList } from './pages/cms/CmsListingsList';
 import { CmsListingEditor } from './pages/cms/CmsListingEditor';
-import { CmsListingPreview } from './pages/cms/CmsListingPreview';
 import { CmsEventsManager } from './pages/cms/CmsEventsManager';
 import { CmsOffersManager } from './pages/cms/CmsOffersManager';
-import { CmsSubmissionsManager } from './pages/cms/CmsSubmissionsManager';
+import { CmsContentList } from './pages/cms/CmsContentList';
+import { CmsContentEditor } from './pages/cms/CmsContentEditor';
+import { CmsNavigationSettings } from './pages/cms/CmsNavigationSettings';
 import { CmsMediaLibrary } from './pages/cms/CmsMediaLibrary';
 import { CmsAuditLog } from './pages/cms/CmsAuditLog';
 import { CmsUsersRoles } from './pages/cms/CmsUsersRoles';
-import { CmsNavigationSettings } from './pages/cms/CmsNavigationSettings';
 import { CmsPrivatePreview } from './pages/cms/CmsPrivatePreview';
+import { CmsListingPreview } from './pages/cms/CmsListingPreview';
 
-function Pub({ children }: { children: React.ReactNode }) {
-  return <PublicLayout>{children}</PublicLayout>;
-}
-
-export default function App() {
+export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
         <SiteConfigProvider>
-          <BrowserRouter basename={SITE_CONFIG.basePath || '/'}>
+          <BrowserRouter>
             <Routes>
-            {/* Public Tourism Saskatchewan Verified Routes */}
-            <Route path="/" element={<Pub><HomePage /></Pub>} />
+              {/* Public Website Routes */}
+              <Route element={<PublicLayout />}>
+                <Route path="/" element={<HomePage />} />
 
-            {/* Get Inspired */}
-            <Route path="/blog" element={<Pub><StoriesPage /></Pub>} />
-            <Route path="/blog/:slug" element={<Pub><DynamicContentPage /></Pub>} />
-            <Route path="/stories" element={<Navigate to="/blog" replace />} />
-            <Route path="/stories/:slug" element={<Pub><DynamicContentPage /></Pub>} />
-            <Route path="/photo-contest" element={<Pub><CategoryGuidePage pageKey="photo-contest" /></Pub>} />
-            <Route path="/photo-contest/photo-contest-winners" element={<Pub><CategoryGuidePage pageKey="photo-contest" /></Pub>} />
-            <Route path="/videos" element={<Pub><VideosPage /></Pub>} />
-            <Route path="/get-inspired/passion-pursuits/birding" element={<Pub><CategoryGuidePage pageKey="passion-birding" /></Pub>} />
-            <Route path="/get-inspired/passion-pursuits/dark-skies" element={<Pub><CategoryGuidePage pageKey="passion-dark-skies" /></Pub>} />
-            <Route path="/get-inspired/passion-pursuits/indigenous-experiences" element={<Pub><CategoryGuidePage pageKey="passion-indigenous" /></Pub>} />
-            <Route path="/get-inspired/passion-pursuits/snowmobiling" element={<Pub><CategoryGuidePage pageKey="passion-snowmobiling" /></Pub>} />
+                {/* Get Inspired & Stories */}
+                <Route path="/get-inspired" element={<CategoryGuidePage guideKey="get-inspired" />} />
+                <Route path="/get-inspired/passion-pursuits/*" element={<CategoryGuidePage />} />
+                <Route path="/blog" element={<StoriesPage />} />
+                <Route path="/blog/:slug" element={<DynamicContentPage backPath="/blog" backLabel="All Sask Stories" />} />
+                <Route path="/photo-contest" element={<CategoryGuidePage guideKey="photo-contest" />} />
+                <Route path="/videos" element={<VideosPage />} />
+                <Route path="/explore-living-skies" element={<CategoryGuidePage guideKey="explore-living-skies" />} />
 
-            {/* Things to Do */}
-            <Route path="/things-to-do" element={<Pub><ThingsToDoPage /></Pub>} />
-            <Route path="/things-to-do/outdoor-activities" element={<Pub><CategoryGuidePage pageKey="things-outdoor" /></Pub>} />
-            <Route path="/things-to-do/outdoor-activities/*" element={<Pub><CategoryGuidePage pageKey="things-outdoor" /></Pub>} />
-            <Route path="/things-to-do/attractions-and-sightseeing" element={<Pub><CategoryGuidePage pageKey="things-attractions" /></Pub>} />
-            <Route path="/things-to-do/attractions-and-sightseeing/*" element={<Pub><CategoryGuidePage pageKey="things-attractions" /></Pub>} />
-            <Route path="/things-to-do/arts-and-heritage" element={<Pub><CategoryGuidePage pageKey="things-arts" /></Pub>} />
-            <Route path="/things-to-do/arts-and-heritage/*" element={<Pub><CategoryGuidePage pageKey="things-arts" /></Pub>} />
-            <Route path="/things-to-do/sports" element={<Pub><CategoryGuidePage pageKey="things-sports" /></Pub>} />
-            <Route path="/things-to-do/food-and-drink" element={<Pub><CategoryGuidePage pageKey="things-food" /></Pub>} />
-            <Route path="/things-to-do/food-and-drink/*" element={<Pub><CategoryGuidePage pageKey="things-food" /></Pub>} />
-            <Route path="/things-to-do/spas-and-wellness" element={<Pub><CategoryGuidePage pageKey="things-wellness" /></Pub>} />
-            <Route path="/things-to-do/:slug" element={<Pub><DynamicContentPage /></Pub>} />
+                {/* Things to Do */}
+                <Route path="/things-to-do" element={<ThingsToDoPage />} />
+                <Route path="/things-to-do/outdoor-activities" element={<CategoryGuidePage guideKey="outdoor-activities" />} />
+                <Route path="/things-to-do/outdoor-activities/biking" element={<CategoryGuidePage guideKey="outdoor-activities/biking" />} />
+                <Route path="/things-to-do/*" element={<CategoryGuidePage />} />
 
-            {/* Places to Go — Travel Zones & Parks */}
-            <Route path="/places-to-go" element={<Pub><PlacesPage /></Pub>} />
-            <Route path="/places-to-go/travel-zones/learn-about-travel-zones" element={<Pub><CategoryGuidePage pageKey="learn-about-travel-zones" /></Pub>} />
-            <Route path="/places-to-go/travel-zones/:slug" element={<Pub><DynamicContentPage /></Pub>} />
-            <Route path="/places-to-go/parks/national-parks" element={<Pub><CategoryGuidePage pageKey="national-parks" /></Pub>} />
-            <Route path="/places-to-go/parks/provincial-parks" element={<Pub><CategoryGuidePage pageKey="provincial-parks" /></Pub>} />
-            <Route path="/places-to-go/parks/regional-parks" element={<Pub><CategoryGuidePage pageKey="regional-parks" /></Pub>} />
-            <Route path="/explore-living-skies" element={<Pub><CategoryGuidePage pageKey="explore-living-skies" /></Pub>} />
-            <Route path="/places-to-go/:slug" element={<Pub><DynamicContentPage /></Pub>} />
+                {/* Places to Go */}
+                <Route path="/places-to-go" element={<PlacesPage />} />
+                <Route path="/places-to-go/travel-zones/:slug" element={<DynamicContentPage backPath="/places-to-go" backLabel="All Travel Zones" />} />
+                <Route path="/places-to-go/parks/provincial-parks" element={<CategoryGuidePage guideKey="parks/provincial-parks" />} />
+                <Route path="/places-to-go/parks/national-parks" element={<CategoryGuidePage guideKey="parks/national-parks" />} />
+                <Route path="/places-to-go/parks/regional-parks" element={<CategoryGuidePage guideKey="parks/regional-parks" />} />
+                <Route path="/places-to-go/*" element={<CategoryGuidePage />} />
 
-            {/* Trip Planning — Experience Providers, Events, Travel Offers & Visitor Info */}
-            <Route path="/trip-planning" element={<Pub><PlanTripPage /></Pub>} />
-            <Route path="/plan-your-trip" element={<Navigate to="/trip-planning" replace />} />
-            <Route path="/trip-planning/experience-providers/events" element={<Pub><EventsDirectoryPage /></Pub>} />
-            <Route path="/trip-planning/experience-providers/:category" element={<Pub><ExperienceProvidersPage /></Pub>} />
-            <Route path="/trip-planning/travel-offers" element={<Pub><OffersDirectoryPage /></Pub>} />
-            <Route path="/trip-planning/visitor-info/know-before-you-go" element={<Pub><CategoryGuidePage pageKey="visitor-know" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/about-saskatchewan" element={<Pub><CategoryGuidePage pageKey="visitor-about" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/accessibility" element={<Pub><CategoryGuidePage pageKey="visitor-accessibility" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/faqs" element={<Pub><CategoryGuidePage pageKey="visitor-faqs" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/getting-here-and-around" element={<Pub><CategoryGuidePage pageKey="visitor-getting-here" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/maps-and-guides" element={<Pub><CategoryGuidePage pageKey="visitor-maps" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/visitor-centres" element={<Pub><CategoryGuidePage pageKey="visitor-centres" /></Pub>} />
-            <Route path="/trip-planning/visitor-info/weather-and-climate" element={<Pub><CategoryGuidePage pageKey="visitor-weather" /></Pub>} />
+                {/* Trip Planning & Directories */}
+                <Route path="/trip-planning" element={<PlanTripPage />} />
+                <Route path="/trip-planning/experience-providers/events" element={<EventsDirectoryPage />} />
+                <Route path="/trip-planning/experience-providers/:category" element={<ExperienceProvidersPage />} />
+                <Route path="/trip-planning/travel-offers" element={<OffersDirectoryPage />} />
+                <Route path="/trip-planning/visitor-info/know-before-you-go" element={<CategoryGuidePage guideKey="visitor-info/know-before-you-go" />} />
+                <Route path="/trip-planning/*" element={<CategoryGuidePage />} />
 
-            {/* Structured Entity Detail Pages */}
-            <Route path="/listings/:slug" element={<Pub><ListingDetailPage /></Pub>} />
-            <Route path="/events/:slug" element={<Pub><EventDetailPage /></Pub>} />
-            <Route path="/travel-offers/:slug" element={<Pub><OfferDetailPage /></Pub>} />
-            <Route path="/campaigns/:slug" element={<Pub><DynamicContentPage /></Pub>} />
-            <Route path="/page/:slug" element={<Pub><DynamicContentPage /></Pub>} />
+                {/* Entity Detail Pages */}
+                <Route path="/listings/:slug" element={<ListingDetailPage />} />
+                <Route path="/events/:slug" element={<EventDetailPage />} />
+                <Route path="/travel-offers/:slug" element={<OfferDetailPage />} />
+                <Route path="/campaigns/:slug" element={<DynamicContentPage backPath="/" backLabel="Home" />} />
+                <Route path="/page/:slug" element={<DynamicContentPage backPath="/" backLabel="Home" />} />
 
-            {/* Search, Newsletter, Industry & Legal */}
-            <Route path="/search" element={<Pub><SearchPage /></Pub>} />
-            <Route path="/newsletter-signup" element={<Pub><NewsletterSignupPage /></Pub>} />
-            <Route path="/operator-submission" element={<Pub><OperatorSubmissionPage /></Pub>} />
-            <Route path="/contact-us" element={<Pub><ContactPage /></Pub>} />
-            <Route path="/contact" element={<Navigate to="/contact-us" replace />} />
-            <Route path="/about-us" element={<Pub><InformationalPage variant="about" /></Pub>} />
-            <Route path="/about" element={<Navigate to="/about-us" replace />} />
-            <Route path="/privacy-policy" element={<Pub><InformationalPage variant="privacy" /></Pub>} />
-            <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
-            <Route path="/accessibility" element={<Pub><InformationalPage variant="accessibility" /></Pub>} />
-            <Route path="/terms-and-conditions" element={<Pub><InformationalPage variant="terms" /></Pub>} />
-            <Route path="/travel-media" element={<Pub><CategoryGuidePage pageKey="travel-media" /></Pub>} />
-            <Route path="/travel-trade" element={<Pub><CategoryGuidePage pageKey="travel-trade" /></Pub>} />
-            <Route path="/sitemap" element={<Pub><HtmlSitemapPage /></Pub>} />
+                {/* Search & Utility Pages */}
+                <Route path="/search" element={<SearchPage />} />
+                <Route path="/contact-us" element={<ContactPage />} />
+                <Route path="/newsletter-signup" element={<NewsletterSignupPage />} />
+                <Route path="/operator-submission" element={<OperatorSubmissionPage />} />
+                <Route path="/sitemap" element={<HtmlSitemapPage />} />
 
-            {/* Protected Enterprise CMS Administration Routes */}
-            <Route path="/admin" element={<CmsAuthGate><CmsDashboard /></CmsAuthGate>} />
-            <Route path="/admin/submissions" element={<CmsAuthGate><CmsSubmissionsManager /></CmsAuthGate>} />
-            <Route path="/admin/listings" element={<CmsAuthGate><CmsListingsList /></CmsAuthGate>} />
-            <Route path="/admin/listings/new" element={<CmsAuthGate><CmsListingEditor /></CmsAuthGate>} />
-            <Route path="/admin/listings/:id" element={<CmsAuthGate><CmsListingEditor /></CmsAuthGate>} />
-            <Route path="/admin/events" element={<CmsAuthGate><CmsEventsManager /></CmsAuthGate>} />
-            <Route path="/admin/offers" element={<CmsAuthGate><CmsOffersManager /></CmsAuthGate>} />
-            <Route path="/admin/content" element={<CmsAuthGate><CmsContentList /></CmsAuthGate>} />
-            <Route path="/admin/content/new" element={<CmsAuthGate><CmsContentEditor /></CmsAuthGate>} />
-            <Route path="/admin/content/:id" element={<CmsAuthGate><CmsContentEditor /></CmsAuthGate>} />
-            <Route path="/admin/media" element={<CmsAuthGate><CmsMediaLibrary /></CmsAuthGate>} />
-            <Route path="/admin/audit" element={<CmsAuthGate><CmsAuditLog /></CmsAuthGate>} />
-            <Route path="/admin/users" element={<CmsAuthGate><CmsUsersRoles /></CmsAuthGate>} />
-            <Route path="/admin/navigation" element={<CmsAuthGate><CmsNavigationSettings /></CmsAuthGate>} />
-            <Route path="/preview/listing/:id" element={<CmsAuthGate><CmsListingPreview /></CmsAuthGate>} />
-            <Route path="/preview/:id" element={<CmsAuthGate><CmsPrivatePreview /></CmsAuthGate>} />
+                {/* Informational Corporate Pages */}
+                <Route
+                  path="/about-tourism-saskatchewan"
+                  element={
+                    <InformationalPage
+                      title="About Tourism Saskatchewan"
+                      subtitle="Leading destination marketing, visitor services, and tourism industry development across Saskatchewan."
+                      canonicalPath="/about-tourism-saskatchewan"
+                      sections={[
+                        {
+                          heading: 'Our Mandate',
+                          body: 'Tourism Saskatchewan promotes the province as a premier four-season destination while supporting local operators, parks, and communities.',
+                        },
+                        {
+                          heading: 'Treaty & Heritage Commitment',
+                          body: 'We honour Treaties 2, 4, 5, 6, 8, and 10 territories and the homeland of the Métis, and collaborate closely with Indigenous tourism partners.',
+                        },
+                      ]}
+                    />
+                  }
+                />
+                <Route
+                  path="/privacy-policy"
+                  element={
+                    <InformationalPage
+                      title="Privacy Policy"
+                      subtitle="How Tourism Saskatchewan safeguards visitor inquiries, newsletter preferences, and operator intake submissions."
+                      canonicalPath="/privacy-policy"
+                      sections={[
+                        {
+                          heading: 'Information Collection',
+                          body: 'Contact and operator submission forms collect only the information required to respond to your travel inquiry or review your tourism listing.',
+                        },
+                        {
+                          heading: 'Security & Retention',
+                          body: 'All CMS administrative sessions use salted scrypt hashing and in-memory bearer tokens, with zero client-side storage of credentials.',
+                        },
+                      ]}
+                    />
+                  }
+                />
+                <Route
+                  path="/accessibility"
+                  element={
+                    <InformationalPage
+                      title="Accessibility Statement"
+                      subtitle="Tourism Saskatchewan is committed to WCAG 2.1 AA digital accessibility across all visitor guides and directories."
+                      canonicalPath="/accessibility"
+                      sections={[
+                        {
+                          heading: 'Accessible Standards',
+                          body: 'All uploaded media assets enforce descriptive alt text, keyboard navigation, and accessible colour contrast in both light and dark themes.',
+                        },
+                      ]}
+                    />
+                  }
+                />
+                <Route
+                  path="/copyright"
+                  element={
+                    <InformationalPage
+                      title="Copyright & Terms of Use"
+                      subtitle="Intellectual property, photography usage, and trademark guidelines for Tourism Saskatchewan."
+                      canonicalPath="/copyright"
+                      sections={[
+                        {
+                          heading: 'Official Photography & Content',
+                          body: 'Photography and editorial content displayed on Tourism Saskatchewan remain the property of Tourism Saskatchewan and its contributing photographers.',
+                        },
+                      ]}
+                    />
+                  }
+                />
+                <Route
+                  path="/industry"
+                  element={
+                    <InformationalPage
+                      title="Tourism Industry Resources"
+                      subtitle="Marketing programs, operator portal intake, and industry collaboration across Saskatchewan."
+                      canonicalPath="/industry"
+                      sections={[
+                        {
+                          heading: 'Update Your Operator Listing',
+                          body: 'Use the Operator Intake Portal (/operator-submission) to submit a new listing, update hours, report closure, or submit a seasonal travel offer.',
+                        },
+                      ]}
+                    />
+                  }
+                />
 
-            {/* Fallback 404 */}
-            <Route path="*" element={<Pub><NotFoundPage /></Pub>} />
+                {/* Legacy Redirects */}
+                <Route path="/events" element={<Navigate to="/trip-planning/experience-providers/events" replace />} />
+                <Route path="/offers" element={<Navigate to="/trip-planning/travel-offers" replace />} />
+                <Route path="/travel-zones" element={<Navigate to="/places-to-go" replace />} />
+
+                <Route path="*" element={<NotFoundPage />} />
+              </Route>
+
+              {/* Private Previews */}
+              <Route path="/preview/:id" element={<CmsPrivatePreview />} />
+              <Route path="/preview/listing/:id" element={<CmsListingPreview />} />
+
+              {/* Enterprise CMS Admin Portal */}
+              <Route path="/admin" element={<CmsAuthGate />}>
+                <Route index element={<CmsDashboard />} />
+                <Route path="submissions" element={<CmsSubmissionsManager />} />
+                <Route path="listings" element={<CmsListingsList />} />
+                <Route path="listings/:id" element={<CmsListingEditor />} />
+                <Route path="events" element={<CmsEventsManager />} />
+                <Route path="offers" element={<CmsOffersManager />} />
+                <Route path="content" element={<CmsContentList />} />
+                <Route path="content/:id" element={<CmsContentEditor />} />
+                <Route path="navigation" element={<CmsNavigationSettings />} />
+                <Route path="media" element={<CmsMediaLibrary />} />
+                <Route path="audit" element={<CmsAuditLog />} />
+                <Route path="users" element={<CmsUsersRoles />} />
+              </Route>
             </Routes>
           </BrowserRouter>
         </SiteConfigProvider>
@@ -155,3 +222,5 @@ export default function App() {
     </ThemeProvider>
   );
 }
+
+export default App;

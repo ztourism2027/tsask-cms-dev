@@ -1,137 +1,116 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { CmsUser, UserRole } from '../types/cms';
-import { isStaticHostingMode } from '../lib/api';
-
-export interface RoleCapability {
-  label: string;
-  summary: string;
-  canCreate: boolean;
-  canEditAny: boolean;
-  canSubmitReview: boolean;
-  canApprove: boolean;
-  canPublish: boolean;
-  canArchive: boolean;
-  canRestoreVersion: boolean;
-  canUploadMedia: boolean;
-  canDeleteMedia: boolean;
-  canManageUsers: boolean;
-}
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { CmsUser, RoleCapabilities } from '../types/cms';
+import { apiFetch } from '../lib/api';
 
 interface AuthContextValue {
-  token: string | null;
   user: CmsUser | null;
+  token: string | null;
+  capabilities: RoleCapabilities | null;
+  allRoleCapabilities: Record<string, RoleCapabilities> | null;
   initialized: boolean | null;
-  envConfigured: boolean;
-  backendUnavailable: boolean;
-  roleCapabilities: Record<UserRole, RoleCapability> | null;
-  loadingStatus: boolean;
-  refreshAuthStatus: () => Promise<void>;
-  bootstrapAdmin: (payload: { name: string; email: string; password: string }) => Promise<void>;
+  loading: boolean;
+  refreshStatus: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
+  bootstrapAdmin: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const AuthContext = createContext<AuthContextValue | null>(null);
 
-/**
- * Holds verified CMS Bearer tokens strictly in React memory (never localStorage or sessionStorage).
- */
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
+  // Token kept strictly in React memory (never persisted to localStorage/sessionStorage)
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<CmsUser | null>(null);
+  const [capabilities, setCapabilities] = useState<RoleCapabilities | null>(null);
+  const [allRoleCapabilities, setAllRoleCapabilities] = useState<Record<string, RoleCapabilities> | null>(null);
   const [initialized, setInitialized] = useState<boolean | null>(null);
-  const [envConfigured, setEnvConfigured] = useState(false);
-  const [backendUnavailable, setBackendUnavailable] = useState(() => isStaticHostingMode());
-  const [roleCapabilities, setRoleCapabilities] = useState<Record<UserRole, RoleCapability> | null>(null);
-  const [loadingStatus, setLoadingStatus] = useState(() => !isStaticHostingMode());
+  const [loading, setLoading] = useState<boolean>(true);
 
-  const refreshAuthStatus = useCallback(async () => {
-    if (isStaticHostingMode()) {
-      setBackendUnavailable(true);
-      setLoadingStatus(false);
-      return;
-    }
-    setLoadingStatus(true);
+  useEffect(() => {
     try {
-      const res = await fetch('/api/auth/status');
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok && contentType.includes('application/json')) {
-        const data = await res.json();
-        setBackendUnavailable(false);
-        setInitialized(Boolean(data.initialized));
-        setEnvConfigured(Boolean(data.envConfigured));
-        setRoleCapabilities(data.roleCapabilities || null);
-      } else {
-        setBackendUnavailable(true);
-      }
+      localStorage.removeItem('ts_cms_token');
+      localStorage.removeItem('cms_token');
+      localStorage.removeItem('auth_token');
     } catch {
-      setBackendUnavailable(true);
+      // ignore
+    }
+  }, []);
+
+  const refreshStatus = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await apiFetch<{
+        initialized: boolean;
+        roleCapabilities: Record<string, RoleCapabilities>;
+      }>('/api/auth/status');
+      setInitialized(data.initialized);
+      setAllRoleCapabilities(data.roleCapabilities);
+    } catch {
+      setInitialized(false);
     } finally {
-      setLoadingStatus(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void refreshAuthStatus();
-  }, [refreshAuthStatus]);
+    void refreshStatus();
+  }, [refreshStatus]);
 
-  const bootstrapAdmin = useCallback(async (payload: { name: string; email: string; password: string }) => {
-    const res = await fetch('/api/auth/bootstrap', {
+  const login = async (email: string, password: string) => {
+    const res = await apiFetch<{ token: string; user: CmsUser }>('/api/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Failed to initialize administrator account.');
-    }
-    setToken(data.token);
-    setUser(data.user);
-    setInitialized(true);
-  }, []);
-
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Sign-in failed.');
+    setToken(res.token);
+    setUser(res.user);
+    if (allRoleCapabilities && allRoleCapabilities[res.user.role]) {
+      setCapabilities(allRoleCapabilities[res.user.role]);
+    } else {
+      const me = await apiFetch<{ user: CmsUser; roleCapabilities: RoleCapabilities }>('/api/auth/me', {
+        token: res.token,
+      });
+      setCapabilities(me.roleCapabilities);
     }
-    setToken(data.token);
-    setUser(data.user);
-  }, []);
+  };
 
-  const logout = useCallback(async () => {
+  const bootstrapAdmin = async (name: string, email: string, password: string) => {
+    const res = await apiFetch<{ token: string; user: CmsUser }>('/api/auth/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    setInitialized(true);
+    if (allRoleCapabilities && allRoleCapabilities[res.user.role]) {
+      setCapabilities(allRoleCapabilities[res.user.role]);
+    }
+  };
+
+  const logout = async () => {
     if (token) {
       try {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        await apiFetch('/api/auth/logout', { method: 'POST', token });
       } catch {
-        // Ignore network errors on sign-out
+        // ignore
       }
     }
     setToken(null);
     setUser(null);
-  }, [token]);
+    setCapabilities(null);
+  };
 
   return (
     <AuthContext.Provider
       value={{
-        token,
         user,
+        token,
+        capabilities,
+        allRoleCapabilities,
         initialized,
-        envConfigured,
-        backendUnavailable,
-        roleCapabilities,
-        loadingStatus,
-        refreshAuthStatus,
-        bootstrapAdmin,
+        loading,
+        refreshStatus,
         login,
+        bootstrapAdmin,
         logout,
       }}
     >
@@ -140,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth(): AuthContextValue {
+export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;

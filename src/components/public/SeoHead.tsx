@@ -1,76 +1,62 @@
 import { useEffect } from 'react';
-import { getCanonicalUrl, SITE_CONFIG } from '../../config/site';
 
 interface SeoHeadProps {
   title: string;
-  description: string;
-  pathname: string;
-  ogType?: 'website' | 'article';
-  noIndex?: boolean;
-  structuredData?: Record<string, unknown>;
+  description?: string;
+  noindex?: boolean;
+  canonicalPath?: string;
+  jsonLd?: Record<string, unknown> | null;
 }
 
-function upsertMeta(attr: 'name' | 'property', key: string, content: string): void {
-  let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
-  if (!el) {
-    el = document.createElement('meta');
-    el.setAttribute(attr, key);
-    document.head.appendChild(el);
-  }
-  el.setAttribute('content', content);
-}
-
-export function SeoHead({
-  title,
-  description,
-  pathname,
-  ogType = 'website',
-  noIndex = false,
-  structuredData,
-}: SeoHeadProps) {
+export function SeoHead({ title, description, noindex, canonicalPath, jsonLd }: SeoHeadProps) {
   useEffect(() => {
-    const fullTitle = title.includes(SITE_CONFIG.brandName)
-      ? title
-      : `${title} — ${SITE_CONFIG.brandName}`;
+    const fullTitle = title.includes('Tourism Saskatchewan') ? title : `${title} | Tourism Saskatchewan`;
     document.title = fullTitle;
 
-    const canonical = getCanonicalUrl(pathname);
-
-    upsertMeta('name', 'description', description);
-    upsertMeta('name', 'robots', noIndex ? 'noindex, nofollow' : 'index, follow');
-    upsertMeta('property', 'og:title', fullTitle);
-    upsertMeta('property', 'og:description', description);
-    upsertMeta('property', 'og:type', ogType);
-    upsertMeta('property', 'og:url', canonical);
-    upsertMeta('name', 'twitter:title', fullTitle);
-    upsertMeta('name', 'twitter:description', description);
-
-    let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = 'canonical';
-      document.head.appendChild(link);
-    }
-    link.href = canonical;
-
-    const scriptId = 'ts-jsonld-structured-data';
-    const existingScript = document.getElementById(scriptId);
-    if (structuredData && !noIndex) {
-      const script = existingScript || document.createElement('script');
-      script.id = scriptId;
-      script.setAttribute('type', 'application/ld+json');
-      script.textContent = JSON.stringify({
-        '@context': 'https://schema.org',
-        ...structuredData,
-        url: canonical,
-      });
-      if (!existingScript) {
-        document.head.appendChild(script);
+    const setMeta = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.querySelector(selector) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
       }
-    } else if (existingScript) {
-      existingScript.remove();
+      el.content = content;
+    };
+
+    if (description) {
+      setMeta('meta[name="description"]', 'name', 'description', description);
+      setMeta('meta[property="og:description"]', 'property', 'og:description', description);
     }
-  }, [title, description, pathname, ogType, noIndex, structuredData]);
+    setMeta('meta[property="og:title"]', 'property', 'og:title', fullTitle);
+    setMeta('meta[name="robots"]', 'name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
+
+    if (canonicalPath) {
+      let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'canonical';
+        document.head.appendChild(link);
+      }
+      link.href = `${window.location.origin}${canonicalPath}`;
+    }
+
+    const scriptId = 'tsask-dynamic-jsonld';
+    const existingScript = document.getElementById(scriptId);
+    if (existingScript) existingScript.remove();
+
+    if (jsonLd) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      script.textContent = JSON.stringify(jsonLd);
+      document.head.appendChild(script);
+    }
+
+    return () => {
+      const s = document.getElementById(scriptId);
+      if (s) s.remove();
+    };
+  }, [title, description, noindex, canonicalPath, jsonLd]);
 
   return null;
 }

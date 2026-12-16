@@ -1,291 +1,154 @@
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-export interface ReportMetadataItem {
-  label: string;
-  value: string;
-}
-
-export interface WorkflowEvidenceRow {
-  stage: string;
-  decision: string;
-  authenticatedUser: string;
-  version: string;
-  timestamp: string;
-  comments: string;
-}
-
-export interface ExportColumnDef<T> {
-  key: string;
-  label: string;
-  getValue: (row: T) => string;
-  align?: 'left' | 'center' | 'right';
-}
-
-export interface TourismSaskReportOptions<T> {
-  filenameBase: string;
-  reportSubtitle: string;
-  refCode?: string;
+export interface ReportExportMeta {
+  title: string;
+  subtitle?: string;
+  referenceCode?: string;
   statusLabel?: string;
-  generatedBy?: string;
-  department?: string;
-  filterSummary?: string;
-  metadata?: ReportMetadataItem[];
-  columns: ExportColumnDef<T>[];
-  rows: T[];
-  totalsRow?: string[];
-  evidenceRows?: WorkflowEvidenceRow[];
+  exportedBy?: string;
+  summaryPairs?: Array<{ label: string; value: string }>;
+  approvalEvidence?: Array<{
+    actor: string;
+    role: string;
+    action: string;
+    timestamp: string;
+  }>;
 }
 
-/**
- * Neutralizes spreadsheet formula injection (CSV/Excel DDE) and applies RFC-4180 escaping.
- */
-function escapeCsvCell(raw: string): string {
-  const str = String(raw ?? '').replace(/\r?\n/g, ' ').trim();
+function neutralizeCsvCell(raw: unknown): string {
+  const str = raw === null || raw === undefined ? '' : String(raw);
   const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  if (/[",]/.test(safe)) {
+  if (/[",\n\r]/.test(safe)) {
     return `"${safe.replace(/"/g, '""')}"`;
   }
   return safe;
 }
 
-export function exportToCsv<T>(
-  filenameBase: string,
-  columns: ExportColumnDef<T>[],
-  rows: T[]
+export function exportToCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>
 ): void {
-  const headerLine = columns.map((c) => escapeCsvCell(c.label)).join(',');
-  const dataLines = rows.map((row) => columns.map((c) => escapeCsvCell(c.getValue(row))).join(','));
-  const csvContent = `\uFEFF${[headerLine, ...dataLines].join('\r\n')}`;
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const lines = [
+    headers.map(neutralizeCsvCell).join(','),
+    ...rows.map((row) => row.map(neutralizeCsvCell).join(',')),
+  ];
+  const csv = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const ymd = new Date().toISOString().slice(0, 10);
-  link.href = url;
-  link.download = `${filenameBase}-${ymd}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
-export function buildDefaultRefCode(prefix = 'TS'): string {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `${prefix}-${yyyy}-${mm}${dd} (v1)`;
-}
-
-export function buildDefaultEvidenceRows(
-  generatedBy: string,
-  rowCount: number,
-  filterSummary?: string
-): WorkflowEvidenceRow[] {
-  const now = new Date();
-  const localStr = now.toLocaleString('en-CA', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  const utcStr = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  return [
-    {
-      stage: 'Export / Snapshot',
-      decision: 'Verified Record',
-      authenticatedUser: generatedBy || 'Tourism Saskatchewan Public Portal',
-      version: 'v1',
-      timestamp: `${localStr} / ${utcStr}`,
-      comments: filterSummary
-        ? `${rowCount} matching record(s) exported (${filterSummary}).`
-        : `${rowCount} matching record(s) exported.`,
-    },
-  ];
-}
-
-export function exportTourismSaskPdfReport<T>(options: TourismSaskReportOptions<T>): void {
+export function exportTourismSaskPdfReport(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>,
+  meta: ReportExportMeta
+): void {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter' });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 32;
+  const now = new Date();
 
-  const refCode = options.refCode || buildDefaultRefCode('TS');
-  const statusLabel = options.statusLabel || 'Official Record';
-  const generatedBy = options.generatedBy || 'Tourism Saskatchewan CMS';
-  const department = options.department || 'Tourism Saskatchewan';
-  const nowDate = new Date().toLocaleDateString('en-CA', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-  });
-
-  // 1. Tourism Saskatchewan Green Header Banner (#046A38)
+  // Official #046A38 Saskatchewan Green Banner
   doc.setFillColor(4, 106, 56);
-  doc.rect(0, 0, pageWidth, 58, 'F');
-
+  doc.rect(0, 0, pageWidth, 68, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('TOURISM SASKATCHEWAN', 36, 26);
   doc.setFontSize(16);
-  doc.text('TOURISM SASKATCHEWAN', marginX, 26);
+  doc.text(meta.title, 36, 48);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(options.reportSubtitle.toUpperCase(), marginX, 43);
+  doc.setFontSize(9);
+  const refText = `Ref: ${meta.referenceCode || `TS-RPT-${now.getFullYear()}`}  |  Status: ${meta.statusLabel || 'VERIFIED'}`;
+  doc.text(refText, pageWidth - 36, 26, { align: 'right' });
+  doc.text(`Generated: ${now.toLocaleString()} (${now.toISOString()})`, pageWidth - 36, 48, { align: 'right' });
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
-  doc.text(`Ref: ${refCode}`, pageWidth - marginX, 26, { align: 'right' });
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(`Status: ${statusLabel}`, pageWidth - marginX, 43, { align: 'right' });
-
-  // 2. 3-Column Metadata Summary Block (matching official TS report format)
-  const metaItems: ReportMetadataItem[] =
-    options.metadata && options.metadata.length > 0
-      ? options.metadata
-      : [
-          { label: 'Prepared By:', value: generatedBy },
-          { label: 'Report Date:', value: nowDate },
-          { label: 'Total Records:', value: String(options.rows.length) },
-          { label: 'Department:', value: department },
-          { label: 'Filter Scope:', value: options.filterSummary || 'All matching records' },
-          { label: 'Export Format:', value: 'Official Landscape PDF' },
-        ];
-
-  const colWidth = (pageWidth - marginX * 2) / 3;
-  doc.setTextColor(30, 41, 59);
-  metaItems.slice(0, 6).forEach((item, idx) => {
-    const col = idx % 3;
-    const rowIdx = Math.floor(idx / 3);
-    const x = marginX + col * colWidth;
-    const y = 78 + rowIdx * 16;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.text(item.label, x, y);
-
-    const labelWidth = doc.getTextWidth(item.label) + 6;
-    doc.setFont('helvetica', 'normal');
-    doc.text(
-      doc.splitTextToSize(item.value || '—', Math.max(60, colWidth - labelWidth - 10))[0] || '—',
-      x + labelWidth,
-      y
-    );
-  });
-
-  // 3. Main Data Table with TOTALS Footer Row
-  const head = [options.columns.map((c) => c.label)];
-  const body = options.rows.map((row) => options.columns.map((c) => c.getValue(row) || '—'));
-
-  const defaultTotals = options.columns.map((_, idx) => {
-    if (idx === 0) return 'TOTALS';
-    if (idx === 1) return `${options.rows.length} record${options.rows.length === 1 ? '' : 's'}`;
-    if (idx === options.columns.length - 1) return 'Verified';
-    return '';
-  });
-  const foot = [options.totalsRow && options.totalsRow.length === options.columns.length ? options.totalsRow : defaultTotals];
-
-  const columnStyles: Record<number, { halign?: 'left' | 'center' | 'right' }> = {};
-  options.columns.forEach((c, idx) => {
-    if (c.align) columnStyles[idx] = { halign: c.align };
-  });
-
-  autoTable(doc, {
-    startY: 108,
-    margin: { left: marginX, right: marginX, bottom: 32 },
-    head,
-    body: body.length > 0 ? body : [options.columns.map((_, i) => (i === 0 ? 'No matching records found.' : ''))],
-    foot,
-    theme: 'grid',
-    styles: {
-      font: 'helvetica',
-      fontSize: 8,
-      cellPadding: 5,
-      textColor: [30, 41, 59],
-      lineColor: [215, 222, 228],
-      lineWidth: 0.5,
-      overflow: 'linebreak',
-      valign: 'top',
-    },
-    headStyles: {
-      fillColor: [241, 243, 245],
-      textColor: [15, 23, 42],
-      fontStyle: 'bold',
-      fontSize: 8.2,
-    },
-    footStyles: {
-      fillColor: [248, 250, 252],
-      textColor: [15, 23, 42],
-      fontStyle: 'bold',
-      fontSize: 8.2,
-    },
-    columnStyles,
-  });
-
-  const lastTableEndY =
-    (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 220;
-
-  // 4. AUTHENTICATED WORKFLOW APPROVAL EVIDENCE Section
-  let evidenceY = lastTableEndY + 24;
-  if (evidenceY + 95 > pageHeight - 28) {
-    doc.addPage();
-    evidenceY = 44;
+  let yPos = 86;
+  if (meta.subtitle) {
+    doc.setTextColor(51, 65, 85);
+    doc.setFontSize(10);
+    doc.text(meta.subtitle, 36, yPos);
+    yPos += 18;
   }
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(4, 106, 56);
-  doc.text('AUTHENTICATED WORKFLOW APPROVAL EVIDENCE', marginX, evidenceY);
+  const pairs = meta.summaryPairs || [
+    { label: 'Total Records', value: String(rows.length) },
+    { label: 'Prepared By', value: meta.exportedBy || 'Tourism Saskatchewan Portal' },
+    { label: 'Jurisdiction', value: 'Saskatchewan, Canada' },
+  ];
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    'Note: Records below represent authenticated application workflow approval events and UTC audit timestamps (not a legally certified cryptographic digital signature).',
-    marginX,
-    evidenceY + 13
-  );
+  doc.setFillColor(248, 249, 250);
+  doc.rect(36, yPos, pageWidth - 72, 34, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(36, yPos, pageWidth - 72, 34, 'S');
+  const colW = (pageWidth - 72) / Math.max(1, pairs.length);
+  pairs.forEach((p, idx) => {
+    const x = 46 + idx * colW;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(p.label.toUpperCase(), x, yPos + 13);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(p.value).slice(0, 40), x, yPos + 27);
+  });
+  yPos += 48;
 
-  const evidenceRows =
-    options.evidenceRows && options.evidenceRows.length > 0
-      ? options.evidenceRows
-      : buildDefaultEvidenceRows(generatedBy, options.rows.length, options.filterSummary);
-
-  autoTable(doc, {
-    startY: evidenceY + 20,
-    margin: { left: marginX, right: marginX, bottom: 28 },
-    head: [['Stage', 'Decision', 'Authenticated User', 'Ver.', 'Timestamp (Local / UTC)', 'Comments']],
-    body: evidenceRows.map((ev) => [
-      ev.stage,
-      ev.decision,
-      ev.authenticatedUser,
-      ev.version,
-      ev.timestamp,
-      ev.comments,
-    ]),
-    theme: 'grid',
-    styles: {
-      font: 'helvetica',
-      fontSize: 8,
-      cellPadding: 5,
-      textColor: [30, 41, 59],
-      lineColor: [226, 232, 240],
-      lineWidth: 0.5,
-    },
-    headStyles: {
-      fillColor: [34, 34, 34],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8.2,
-    },
-    alternateRowStyles: {
-      fillColor: [248, 250, 252],
-    },
+  const totalsRow = headers.map((_, idx) => {
+    if (idx === 0) return 'TOTALS';
+    if (idx === headers.length - 1) return `${rows.length} record(s)`;
+    return '';
   });
 
-  const ymd = new Date().toISOString().slice(0, 10);
-  doc.save(`${options.filenameBase}-${ymd}.pdf`);
+  autoTable(doc, {
+    startY: yPos,
+    head: [headers],
+    body: rows.map((r) => r.map((c) => String(c ?? ''))),
+    foot: [totalsRow],
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 5, textColor: [33, 37, 41] },
+    headStyles: { fillColor: [0, 85, 140], textColor: [255, 255, 255], fontStyle: 'bold' },
+    footStyles: { fillColor: [236, 248, 253], textColor: [0, 52, 87], fontStyle: 'bold' },
+    margin: { left: 36, right: 36 },
+  });
+
+  const finalY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || yPos + 40;
+  const evidence = meta.approvalEvidence && meta.approvalEvidence.length > 0
+    ? meta.approvalEvidence
+    : [
+        {
+          actor: meta.exportedBy || 'Tourism Saskatchewan System',
+          role: 'Authorized Export',
+          action: 'Report Snapshot Generated',
+          timestamp: `${now.toLocaleString()} | UTC: ${now.toISOString()}`,
+        },
+      ];
+
+  if (finalY + 90 < doc.internal.pageSize.getHeight()) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(0, 52, 87);
+    doc.text('AUTHENTICATED WORKFLOW APPROVAL EVIDENCE', 36, finalY + 22);
+    autoTable(doc, {
+      startY: finalY + 28,
+      head: [['Actor', 'Role / Authority', 'Action', 'Local & UTC Timestamp']],
+      body: evidence.map((e) => [e.actor, e.role, e.action, e.timestamp]),
+      theme: 'plain',
+      styles: { fontSize: 8, cellPadding: 4 },
+      headStyles: { fillColor: [241, 245, 249], textColor: [30, 41, 59], fontStyle: 'bold' },
+      margin: { left: 36, right: 36 },
+    });
+  }
+
+  doc.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 }
